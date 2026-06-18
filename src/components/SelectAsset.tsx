@@ -1,0 +1,40 @@
+import {useCallback} from 'react'
+import {PatchEvent, set, setIfMissing, unset} from 'sanity'
+
+import type {SetDialogState} from '../hooks/useDialogState'
+import type {
+  ShopifyVideoInputProps,
+  ShopifyVideoPluginConfig,
+  VideoAssetDocument,
+} from '../util/types'
+import VideosBrowser, {type VideosBrowserProps} from './VideosBrowser'
+
+export interface Props extends Pick<ShopifyVideoInputProps, 'onChange'> {
+  asset?: VideoAssetDocument | null | undefined
+  config: ShopifyVideoPluginConfig
+  setDialogState: SetDialogState
+}
+
+export default function SelectAssets({asset: selectedAsset, config, onChange, setDialogState}: Props) {
+  const handleSelect = useCallback<Required<VideosBrowserProps>['onSelect']>(
+    (chosenAsset) => {
+      if (!chosenAsset?._id) {
+        onChange(PatchEvent.from([unset(['asset'])]))
+        setDialogState(false)
+        return
+      }
+      if (chosenAsset._id !== selectedAsset?._id) {
+        onChange(
+          PatchEvent.from([
+            setIfMissing({_type: 'shopify.video', asset: {}}),
+            set({_type: 'reference', _weak: true, _ref: chosenAsset._id}, ['asset']),
+          ])
+        )
+      }
+      setDialogState(false)
+    },
+    [onChange, setDialogState, selectedAsset]
+  )
+
+  return <VideosBrowser config={config} onSelect={handleSelect} />
+}
