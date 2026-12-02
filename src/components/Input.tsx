@@ -1,10 +1,10 @@
 import {Card} from '@sanity/ui'
-import {memo, Suspense} from 'react'
+import {memo} from 'react'
 
-import {useAssetDocumentValues} from '../hooks/useAssetDocumentValues'
+import {useAssetDocument} from '../hooks/useAssetDocument'
 import {useClient} from '../hooks/useClient'
 import {useDialogState} from '../hooks/useDialogState'
-import type {ShopifyVideoInputProps, ShopifyVideoPluginConfig} from '../util/types'
+import type {ShopifyVideoInputProps, ShopifyVideoPluginConfig} from '../studio/types'
 import ErrorBoundaryCard from './ErrorBoundaryCard'
 import {InputFallback} from './Input.styled'
 import Uploader from './Uploader'
@@ -15,31 +15,29 @@ export interface InputProps extends ShopifyVideoInputProps {
 
 const Input = (props: InputProps) => {
   const client = useClient()
-  const assetDocumentValues = useAssetDocumentValues(props.value?.asset)
+  const asset = useAssetDocument(props.value?.asset)
   const [dialogState, setDialogState] = useDialogState()
 
-  if (assetDocumentValues.error) {
-    throw assetDocumentValues.error
+  if (asset.error) {
+    throw asset.error
   }
 
   return (
     <Card>
       <ErrorBoundaryCard schemaType={props.schemaType}>
-        <Suspense fallback={<InputFallback />}>
-          {assetDocumentValues.isLoading ? (
-            <InputFallback />
-          ) : (
-            <Uploader
-              {...props}
-              config={props.config}
-              onChange={props.onChange}
-              client={client}
-              asset={assetDocumentValues.value}
-              dialogState={dialogState}
-              setDialogState={setDialogState}
-            />
-          )}
-        </Suspense>
+        {asset.isLoading ? (
+          <InputFallback />
+        ) : (
+          <Uploader
+            config={props.config}
+            onChange={props.onChange}
+            readOnly={props.readOnly}
+            client={client}
+            asset={asset.value}
+            dialogState={dialogState}
+            setDialogState={setDialogState}
+          />
+        )}
       </ErrorBoundaryCard>
     </Card>
   )

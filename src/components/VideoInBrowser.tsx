@@ -3,11 +3,14 @@ import {Box, Button, Card, Dialog, Flex, Grid, Inline, Stack, Text} from '@sanit
 import React from 'react'
 import {styled} from 'styled-components'
 
-import {syncVideoAsset} from '../actions/shopifyVideo'
+import {useResyncAsset} from '../hooks/useAssetActions'
 import {useClient} from '../hooks/useClient'
+import {isBusyStatus} from '../shared/constants'
+import {pickVideoSource} from '../shared/sources'
+import type {VideoAssetDocument} from '../shared/types'
 import {THUMBNAIL_ASPECT_RATIO} from '../util/constants'
 import {formatSeconds} from '../util/formatSeconds'
-import type {ShopifyVideoPluginConfig, ShopifyVideoSource, VideoAssetDocument} from '../util/types'
+import AssetStatus from './AssetStatus'
 import IconInfo from './IconInfo'
 import VideoMetadata from './VideoMetadata'
 import VideoPlayer from './VideoPlayer'
@@ -66,14 +69,6 @@ const PlayButton = styled.button`
   }
 `
 
-function pickPlayableSource(sources: ShopifyVideoSource[] = []) {
-  return (
-    sources.find((source) => source.mimeType === 'video/mp4') ||
-    sources.find((source) => source.format === 'mp4') ||
-    sources[0]
-  )
-}
-
 function formatDate(value?: string | null) {
   if (!value) return null
   const date = new Date(value)
@@ -119,10 +114,12 @@ function DetailsDialog({
   onClose: () => void
   onSync: () => void
 }) {
-  const title = asset.filename || asset.handle || 'Shopify video'
-  const source = pickPlayableSource(asset.sources || asset.data?.sources)
-  const duration = asset.duration ? formatSeconds(asset.duration / 1000) : null
-  const uploadedOn = formatDate(asset.data?.createdAt)
+  const {video} = asset
+  const title = asset.filename || video?.filename || 'Shopify video'
+  const source = pickVideoSource(video?.sources)
+  const duration = video?.duration ? formatSeconds(video.duration / 1000) : null
+  const uploadedOn = formatDate(video?.createdAt || asset._createdAt)
+  const busy = isBusyStatus(asset.status)
   const resolution =
     source?.width && source.height ? `${source.width} x ${source.height}` : undefined
 
@@ -131,9 +128,16 @@ function DetailsDialog({
       <Box padding={4}>
         <Grid columns={[1, 1, 2]} gap={4}>
           <Stack space={4}>
+            <AssetStatus asset={asset} onResync={onSync} isResyncing={isSyncing} />
             <VideoPlayer asset={asset} />
             <Inline space={2}>
-              <Button text={isSyncing ? 'Syncing' : 'Resync'} mode="ghost" onClick={onSync} />
+              <Button
+                text={busy ? 'Syncing' : 'Resync'}
+                mode="ghost"
+                onClick={onSync}
+                loading={isSyncing}
+                disabled={busy || !asset.shopifyFileId}
+              />
             </Inline>
           </Stack>
           <Stack space={4}>
@@ -150,7 +154,7 @@ function DetailsDialog({
               <Stack space={4}>
                 <DetailLine label="Duration" value={duration} icon={ClockIcon} />
                 <DetailLine label="Uploaded on" value={uploadedOn} icon={CalendarIcon} />
-                <DetailLine label="Status" value={asset.status || asset.data?.status} />
+                <DetailLine label="Status" value={asset.status} />
                 <DetailLine label="Max resolution" value={resolution} />
                 <DetailLine label="Handle" value={asset.handle} />
                 <DetailLine label="Shopify file GID" value={asset.shopifyFileId} icon={TagIcon} />
@@ -193,59 +197,18 @@ function DetailsDialog({
 export default function VideoInBrowser({
   onSelect,
   asset,
-  config,
 }: {
   onSelect?: (asset: VideoAssetDocument) => void
   asset: VideoAssetDocument
-  config: ShopifyVideoPluginConfig
 }) {
   const client = useClient()
-  const attemptedSyncRef = React.useRef<string | null>(null)
-  const [currentAsset, setCurrentAsset] = React.useState(asset)
+  const {resync, isRequesting} = useResyncAsset()
   const [detailsOpen, setDetailsOpen] = React.useState(false)
-  const [isSyncing, setIsSyncing] = React.useState(false)
   const [references, setReferences] = React.useState<AssetReference[]>([])
-  const hasPreview = Boolean(currentAsset.previewImage?.url || currentAsset.data?.preview?.url)
-  const select = React.useCallback(() => onSelect?.(currentAsset), [onSelect, currentAsset])
+  const select = React.useCallback(() => onSelect?.(asset), [onSelect, asset])
   const openDetails = React.useCallback(() => setDetailsOpen(true), [])
   const closeDetails = React.useCallback(() => setDetailsOpen(false), [])
-
-  const handleSync = React.useCallback(async () => {
-    if (!currentAsset.shopifyFileId) return
-    setIsSyncing(true)
-    try {
-      setCurrentAsset(await syncVideoAsset({client, config, asset: currentAsset}))
-    } finally {
-      setIsSyncing(false)
-    }
-  }, [client, config, currentAsset])
-
-  React.useEffect(() => {
-    setCurrentAsset(asset)
-  }, [asset])
-
-  React.useEffect(() => {
-    if (
-      hasPreview ||
-      !currentAsset.shopifyFileId ||
-      attemptedSyncRef.current === currentAsset._id
-    ) {
-      return undefined
-    }
-
-    let cancelled = false
-    attemptedSyncRef.current = currentAsset._id
-
-    syncVideoAsset({client, config, asset: currentAsset})
-      .then((syncedAsset) => {
-        if (!cancelled) setCurrentAsset(syncedAsset)
-      })
-      .catch(() => undefined)
-
-    return () => {
-      cancelled = true
-    }
-  }, [client, config, currentAsset, hasPreview])
+  const handleSync = React.useCallback(() => resync(asset), [asset, resync])
 
   React.useEffect(() => {
     if (!detailsOpen) return undefined
@@ -260,7 +223,7 @@ export default function VideoInBrowser({
           name,
           slug
         }`,
-        {assetId: currentAsset._id}
+        {assetId: asset._id}
       )
       .then((documents) => {
         if (!cancelled) setReferences(documents)
@@ -272,26 +235,22 @@ export default function VideoInBrowser({
     return () => {
       cancelled = true
     }
-  }, [client, currentAsset._id, detailsOpen])
+  }, [client, asset._id, detailsOpen])
 
-  if (!currentAsset) return null
+  const title = asset.filename || asset.video?.filename || 'Shopify video'
 
   return (
     <Card border padding={2} sizing="border" radius={2}>
       <Stack space={3} height="fill">
-        <PlayButton
-          aria-label={`Open details for ${currentAsset.filename || currentAsset.handle || 'Shopify video'}`}
-          onClick={openDetails}
-          type="button"
-        >
+        <PlayButton aria-label={`Open details for ${title}`} onClick={openDetails} type="button">
           <div data-play>
             <PlayIcon />
           </div>
           <div style={{aspectRatio: THUMBNAIL_ASPECT_RATIO}}>
-            <VideoThumbnail asset={currentAsset} animated />
+            <VideoThumbnail asset={asset} animated />
           </div>
         </PlayButton>
-        <VideoMetadata asset={currentAsset} />
+        <VideoMetadata asset={asset} />
         <Flex gap={2}>
           <Button fontSize={2} padding={2} mode="ghost" text="Details" onClick={openDetails} />
           {onSelect ? (
@@ -309,9 +268,9 @@ export default function VideoInBrowser({
       </Stack>
       {detailsOpen && (
         <DetailsDialog
-          asset={currentAsset}
+          asset={asset}
           references={references}
-          isSyncing={isSyncing}
+          isSyncing={isRequesting}
           onClose={closeDetails}
           onSync={handleSync}
         />

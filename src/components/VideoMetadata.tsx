@@ -1,16 +1,17 @@
 import {CalendarIcon, ClockIcon} from '@sanity/icons'
 import {Inline, Stack, Text} from '@sanity/ui'
 
+import type {VideoAssetDocument} from '../shared/types'
 import {formatSeconds} from '../util/formatSeconds'
-import type {VideoAssetDocument} from '../util/types'
 import IconInfo from './IconInfo'
 
 const VideoMetadata = (props: {asset: VideoAssetDocument}) => {
   if (!props.asset) return null
 
-  const title = props.asset.filename || props.asset.handle || 'Shopify video'
-  const createdAt = props.asset.data?.createdAt ? new Date(props.asset.data.createdAt) : null
-  const duration = props.asset.duration ? formatSeconds(props.asset.duration / 1000) : null
+  const {video} = props.asset
+  const title = props.asset.filename || video?.filename || 'Shopify video'
+  const createdAt = video?.createdAt ? new Date(video.createdAt) : null
+  const duration = video?.duration ? formatSeconds(video.duration / 1000) : null
 
   return (
     <Stack space={2}>

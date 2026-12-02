@@ -1,9 +1,8 @@
 import {SearchIcon} from '@sanity/icons'
 import {Card, Flex, Grid, Label, Stack, Text, TextInput} from '@sanity/ui'
-import {useState} from 'react'
 
 import useAssets from '../hooks/useAssets'
-import type {ShopifyVideoPluginConfig, VideoAssetDocument} from '../util/types'
+import type {VideoAssetDocument} from '../shared/types'
 import PageSelector from './PageSelector'
 import {SelectSortOptions} from './SelectSortOptions'
 import SpinnerBox from './SpinnerBox'
@@ -11,16 +10,21 @@ import VideoInBrowser from './VideoInBrowser'
 
 export interface VideosBrowserProps {
   onSelect?: (asset: VideoAssetDocument) => void
-  config: ShopifyVideoPluginConfig
 }
 
-export default function VideosBrowser({onSelect, config}: VideosBrowserProps) {
-  const {assets, isLoading, searchQuery, setSearchQuery, setSort, sort} = useAssets()
-  const [page, setPage] = useState<number>(0)
-  const pageLimit = 20
-  const pageTotal = Math.floor(assets.length / pageLimit) + 1
-  const pageStart = page * pageLimit
-  const pageEnd = pageStart + pageLimit
+export default function VideosBrowser({onSelect}: VideosBrowserProps) {
+  const {
+    assets,
+    total,
+    page,
+    pageCount,
+    setPage,
+    isLoading,
+    searchQuery,
+    setSearchQuery,
+    setSort,
+    sort,
+  } = useAssets()
 
   return (
     <Stack padding={4} space={4} style={{minHeight: '50vh'}}>
@@ -35,13 +39,13 @@ export default function VideosBrowser({onSelect, config}: VideosBrowserProps) {
             placeholder="Search videos"
           />
           <SelectSortOptions setSort={setSort} sort={sort} />
-          <PageSelector page={page} setPage={setPage} total={pageTotal} />
+          <PageSelector page={page} setPage={setPage} total={pageCount} />
         </Flex>
       </Flex>
       <Stack space={3}>
-        {assets.length > 0 && (
+        {total > 0 && (
           <Label muted>
-            {assets.length} video{assets.length > 1 ? 's' : null}{' '}
+            {total} video{total > 1 ? 's' : null}{' '}
             {searchQuery ? `matching "${searchQuery}"` : 'found'}
           </Label>
         )}
@@ -51,14 +55,14 @@ export default function VideosBrowser({onSelect, config}: VideosBrowserProps) {
             gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))',
           }}
         >
-          {assets.slice(pageStart, pageEnd).map((asset) => (
-            <VideoInBrowser key={asset._id} asset={asset} config={config} onSelect={onSelect} />
+          {assets.map((asset) => (
+            <VideoInBrowser key={asset._id} asset={asset} onSelect={onSelect} />
           ))}
         </Grid>
       </Stack>
       {isLoading && <SpinnerBox />}
 
-      {!isLoading && assets.length === 0 && (
+      {!isLoading && total === 0 && (
         <Card marginY={4} paddingX={4} paddingY={6} border radius={2} tone="transparent">
           <Text align="center" muted size={3}>
             {searchQuery ? `No videos found for "${searchQuery}"` : 'No videos in this dataset'}

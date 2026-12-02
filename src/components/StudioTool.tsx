@@ -1,12 +1,10 @@
 import {PlayIcon} from '@sanity/icons'
 import type {Tool} from 'sanity'
 
-import type {ShopifyVideoPluginConfig} from '../util/types'
+import type {ShopifyVideoPluginConfig} from '../studio/types'
 import VideosBrowser from './VideosBrowser'
 
-const StudioTool: React.FC<ShopifyVideoPluginConfig> = (config) => {
-  return <VideosBrowser config={config} />
-}
+const StudioTool = () => <VideosBrowser />
 
 export const DEFAULT_TOOL_CONFIG = {
   icon: PlayIcon,
@@ -19,6 +17,6 @@ export default function createStudioTool(config: ShopifyVideoPluginConfig): Tool
     name: 'shopify-videos',
     icon: toolConfig.icon || DEFAULT_TOOL_CONFIG.icon,
     title: toolConfig.title || DEFAULT_TOOL_CONFIG.title,
-    component: () => <StudioTool {...config} />,
+    component: StudioTool,
   }
 }

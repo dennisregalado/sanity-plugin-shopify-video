@@ -1,17 +1,10 @@
 import {Card, Flex, Text} from '@sanity/ui'
 import {type PropsWithChildren, useMemo} from 'react'
 
+import {pickVideoSource} from '../shared/sources'
+import type {VideoAssetDocument} from '../shared/types'
 import {MIN_ASPECT_RATIO} from '../util/constants'
-import type {ShopifyVideoSource, VideoAssetDocument} from '../util/types'
 import VideoThumbnail from './VideoThumbnail'
-
-function pickPlayableSource(sources: ShopifyVideoSource[] = []) {
-  return (
-    sources.find((source) => source.mimeType === 'video/mp4') ||
-    sources.find((source) => source.format === 'mp4') ||
-    sources[0]
-  )
-}
 
 export default function VideoPlayer({
   asset,
@@ -19,10 +12,11 @@ export default function VideoPlayer({
 }: PropsWithChildren<{
   asset: VideoAssetDocument
 }>) {
-  const source = useMemo(() => pickPlayableSource(asset.sources || asset.data?.sources), [asset])
-  const poster = asset.previewImage?.url || asset.data?.preview?.url
-  const width = source?.width || asset.previewImage?.width || 16
-  const height = source?.height || asset.previewImage?.height || 9
+  const source = useMemo(() => pickVideoSource(asset.video?.sources), [asset.video?.sources])
+  const previewImage = asset.video?.previewImage
+  const poster = previewImage?.url
+  const width = source?.width || previewImage?.width || 16
+  const height = source?.height || previewImage?.height || 9
   const aspectRatio = Math.max(MIN_ASPECT_RATIO, width / height)
 
   if (!source?.url) {

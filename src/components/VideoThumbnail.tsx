@@ -3,8 +3,9 @@ import {Card, Flex, Text} from '@sanity/ui'
 import type {ReactNode} from 'react'
 import {styled} from 'styled-components'
 
+import {pickVideoSource} from '../shared/sources'
+import type {VideoAssetDocument} from '../shared/types'
 import {THUMBNAIL_ASPECT_RATIO} from '../util/constants'
-import type {ShopifyVideoSource, VideoAssetDocument} from '../util/types'
 
 const Image = styled.img`
   display: block;
@@ -23,14 +24,6 @@ const Video = styled.video`
   background: black;
 `
 
-function pickPlayableSource(sources: ShopifyVideoSource[] = []) {
-  return (
-    sources.find((source) => source.mimeType === 'video/mp4') ||
-    sources.find((source) => source.format === 'mp4') ||
-    sources[0]
-  )
-}
-
 export default function VideoThumbnail({
   asset,
   animated,
@@ -40,9 +33,9 @@ export default function VideoThumbnail({
   animated?: boolean
   width?: number
 }) {
-  const src = asset.previewImage?.url || asset.data?.preview?.url
-  const source = pickPlayableSource(asset.sources || asset.data?.sources)
-  const title = asset.filename || asset.handle || asset.shopifyFileId || 'Shopify video'
+  const src = asset.video?.previewImage?.url
+  const source = pickVideoSource(asset.video?.sources)
+  const title = asset.filename || asset.video?.filename || 'Shopify video'
 
   let preview: ReactNode
   if (animated && source?.url) {
@@ -74,7 +67,7 @@ export default function VideoThumbnail({
           <DocumentVideoIcon />
         </Text>
         <Text muted size={1}>
-          Preparing preview
+          {asset.status === 'failed' ? 'No preview' : 'Preparing preview'}
         </Text>
       </Flex>
     )

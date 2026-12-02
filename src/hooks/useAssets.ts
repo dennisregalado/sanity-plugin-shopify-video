@@ -1,9 +1,10 @@
 import {useMemo, useState} from 'react'
-import {collate, createHookFromObservableFactory, DocumentStore, useDocumentStore} from 'sanity'
+import {createHookFromObservableFactory, type DocumentStore, useDocumentStore} from 'sanity'
 
-import {SANITY_API_VERSION} from '../hooks/useClient'
+import {VIDEO_ASSET_TYPE} from '../shared/constants'
+import type {VideoAssetDocument} from '../shared/types'
 import {createSearchFilter} from '../util/createSearchFilter'
-import type {VideoAssetDocument} from '../util/types'
+import {SANITY_API_VERSION} from './useClient'
 
 export const ASSET_SORT_OPTIONS = {
   createdDesc: {groq: '_createdAt desc', label: 'Newest first'},
@@ -14,55 +15,73 @@ export const ASSET_SORT_OPTIONS = {
 
 export type SortOption = keyof typeof ASSET_SORT_OPTIONS
 
-const useAssetDocuments = createHookFromObservableFactory<
-  VideoAssetDocument[],
-  {
-    documentStore: DocumentStore
-    sort: SortOption
-    searchQuery: string
-  }
->(({documentStore, sort, searchQuery}) => {
-  const search = createSearchFilter(searchQuery)
-  const filter = [`_type == "shopify.videoAsset"`, ...search.filter].filter(Boolean).join(' && ')
+export const PAGE_SIZE = 20
 
-  const sortFragment = ASSET_SORT_OPTIONS[sort].groq
-  return documentStore.listenQuery(
-    /* groq */ `*[${filter}] | order(${sortFragment})`,
-    search.params,
-    {
-      apiVersion: SANITY_API_VERSION,
-    }
-  )
-})
+interface QueryInput {
+  documentStore: DocumentStore
+  sort: SortOption
+  searchQuery: string
+  page: number
+}
+
+interface QueryResult {
+  total: number
+  items: VideoAssetDocument[]
+}
+
+const useAssetPage = createHookFromObservableFactory<QueryResult, QueryInput>(
+  ({documentStore, sort, searchQuery, page}) => {
+    const search = createSearchFilter(searchQuery)
+    const filter = [
+      `_type == "${VIDEO_ASSET_TYPE}"`,
+      `!(_id in path("drafts.**"))`,
+      ...search.filter,
+    ].join(' && ')
+    const start = page * PAGE_SIZE
+
+    // Count and slice on the server, so the browser never loads every asset.
+    return documentStore.listenQuery(
+      /* groq */ `{
+        "total": count(*[${filter}]),
+        "items": *[${filter}] | order(${ASSET_SORT_OPTIONS[sort].groq}) [${start}...${start + PAGE_SIZE}]
+      }`,
+      search.params,
+      {apiVersion: SANITY_API_VERSION}
+    )
+  }
+)
 
 export default function useAssets() {
   const documentStore = useDocumentStore()
   const [sort, setSort] = useState<SortOption>('createdDesc')
   const [searchQuery, setSearchQuery] = useState('')
+  const [page, setPage] = useState(0)
 
-  const [assetDocuments = [], isLoading] = useAssetDocuments(
-    useMemo(() => ({documentStore, sort, searchQuery}), [documentStore, sort, searchQuery])
+  const [result, isLoading] = useAssetPage(
+    useMemo(
+      () => ({documentStore, sort, searchQuery, page}),
+      [documentStore, sort, searchQuery, page]
+    )
   )
 
-  const assets = useMemo(
-    () =>
-      // Avoid displaying both drafts & published assets by collating them together and giving preference to drafts
-      collate<VideoAssetDocument>(assetDocuments).map(
-        (collated) =>
-          ({
-            ...(collated.draft || collated.published || {}),
-            _id: collated.id,
-          }) as VideoAssetDocument
-      ),
-    [assetDocuments]
-  )
+  const total = result?.total ?? 0
 
   return {
-    assets,
+    assets: result?.items ?? [],
+    total,
+    pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)),
+    page,
+    setPage,
     isLoading,
     sort,
     searchQuery,
-    setSort,
-    setSearchQuery,
+    setSort: (value: SortOption) => {
+      setSort(value)
+      setPage(0)
+    },
+    setSearchQuery: (value: string) => {
+      setSearchQuery(value)
+      setPage(0)
+    },
   }
 }

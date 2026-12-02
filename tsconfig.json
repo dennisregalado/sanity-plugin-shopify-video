@@ -1,63 +1,17 @@
 {
+  "extends": "./tsconfig.settings",
+  "include": [
+    "./src",
+    "./test",
+    "./functions",
+    "./sanity.config.ts",
+    "./sanity.cli.ts",
+    "./sanity.blueprint.ts",
+    "./package.config.ts",
+    "./vitest.config.ts"
+  ],
   "compilerOptions": {
     "lib": ["dom", "dom.iterable", "esnext"],
-    "allowJs": true,
-    "skipLibCheck": true,
-    "strict": true,
-    "noEmit": true,
-    "esModuleInterop": true,
-    "module": "esnext",
-    "moduleResolution": "bundler",
-    "resolveJsonModule": true,
-    "isolatedModules": true,
-    "jsx": "preserve",
-    "incremental": true,
-    "plugins": [
-      {
-        "name": "next"
-      }
-    ],
-    "paths": {
-      "@/*": ["./src/*"]
-    },
-    "target": "ES2017"
-  },
-  "include": [
-    "src/_exports/index.ts",
-    "src/actions/shopifyVideo.ts",
-    "src/components/ErrorBoundaryCard.tsx",
-    "src/components/FileInputButton.tsx",
-    "src/components/IconInfo.tsx",
-    "src/components/Input.styled.tsx",
-    "src/components/Input.tsx",
-    "src/components/InputBrowser.tsx",
-    "src/components/PageSelector.tsx",
-    "src/components/SelectAsset.tsx",
-    "src/components/SelectSortOptions.tsx",
-    "src/components/SpinnerBox.tsx",
-    "src/components/StudioTool.tsx",
-    "src/components/UploadPlaceholder.tsx",
-    "src/components/UploadProgress.tsx",
-    "src/components/Uploader.styled.tsx",
-    "src/components/Uploader.tsx",
-    "src/components/VideoInBrowser.tsx",
-    "src/components/VideoMetadata.tsx",
-    "src/components/VideoPlayer.tsx",
-    "src/components/VideoThumbnail.tsx",
-    "src/components/withFocusRing/**/*.ts",
-    "src/hooks/useAssetDocumentValues.ts",
-    "src/hooks/useAssets.ts",
-    "src/hooks/useClient.ts",
-    "src/hooks/useDialogState.ts",
-    "src/plugin.tsx",
-    "src/sanity-ui.d.ts",
-    "src/schema.ts",
-    "src/server/**/*.ts",
-    "src/util/asserters.ts",
-    "src/util/constants.ts",
-    "src/util/createSearchFilter.ts",
-    "src/util/formatSeconds.ts",
-    "src/util/types.ts"
-  ],
-  "exclude": ["node_modules", "example"]
+    "types": ["node"]
+  }
 }
