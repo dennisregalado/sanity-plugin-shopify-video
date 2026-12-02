@@ -2,7 +2,7 @@ import {ErrorOutlineIcon, SyncIcon, WarningOutlineIcon} from '@sanity/icons'
 import {Button, Card, Flex, Spinner, Stack, Text} from '@sanity/ui'
 import {useEffect, useState} from 'react'
 
-import {isBusyStatus, isTriggerStatus, isWorkingStatus} from '../shared/constants'
+import {isBusyStatus, isWorkingStatus} from '../shared/constants'
 import type {VideoAssetDocument} from '../shared/types'
 
 const STATUS_TEXT: Record<string, string> = {
@@ -11,7 +11,6 @@ const STATUS_TEXT: Record<string, string> = {
   awaitingUpload: 'Waiting for the file to upload…',
   uploaded: 'Sending to Shopify…',
   processing: 'Shopify is processing this video…',
-  checkRequested: 'Shopify is processing this video…',
   syncRequested: 'Syncing with Shopify…',
   syncing: 'Syncing with Shopify…',
 }
@@ -100,10 +99,7 @@ export default function AssetStatus({
       <Card padding={3} radius={2} tone="primary" border>
         <Flex gap={3} align="center">
           <Spinner muted />
-          <Text size={1}>
-            {STATUS_TEXT[asset.status] || 'Working…'}
-            {isTriggerStatus(asset.status) || !asset.attempt ? '' : ` (check ${asset.attempt + 1})`}
-          </Text>
+          <Text size={1}>{STATUS_TEXT[asset.status] || 'Working…'}</Text>
         </Flex>
       </Card>
     )

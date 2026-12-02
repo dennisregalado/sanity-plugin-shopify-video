@@ -82,7 +82,6 @@ const videoAsset = defineType({
     defineField({type: 'number', name: 'fileSize'}),
     defineField({type: 'text', name: 'error', rows: 2}),
     defineField({type: 'datetime', name: 'leaseUntil'}),
-    defineField({type: 'number', name: 'attempt'}),
     defineField({type: 'string', name: 'shopifyFileId'}),
     defineField({type: 'string', name: 'shopifyMetaobjectId'}),
     defineField({type: 'string', name: 'handle'}),

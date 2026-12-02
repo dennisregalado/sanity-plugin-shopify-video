@@ -13,7 +13,7 @@ type Env = Record<string, string | undefined>
  * (`npx sanity functions env add shopify-video KEY value`).
  */
 export function readConfigFromEnv(env: Env): ShopifyVideoFunctionConfig {
-  const maxWaitSeconds = toNumber(env.SHOPIFY_VIDEO_MAX_WAIT_SECONDS)
+  const maxProcessingMinutes = toNumber(env.SHOPIFY_VIDEO_MAX_PROCESSING_MINUTES)
   return {
     shopify: {
       shopDomain: env.SHOPIFY_SHOP_DOMAIN || '',
@@ -31,7 +31,9 @@ export function readConfigFromEnv(env: Env): ShopifyVideoFunctionConfig {
         env.SHOPIFY_VIDEO_METAOBJECT_TITLE_KEY || DEFAULT_PROCESS_OPTIONS.titleFieldKey,
       autoCreateDefinition: env.SHOPIFY_VIDEO_AUTO_CREATE_DEFINITION !== 'false',
       maxFileSize: toNumber(env.SHOPIFY_VIDEO_MAX_FILE_SIZE),
-      maxWaitMs: maxWaitSeconds ? maxWaitSeconds * 1000 : DEFAULT_PROCESS_OPTIONS.maxWaitMs,
+      maxProcessingMs: maxProcessingMinutes
+        ? maxProcessingMinutes * 60_000
+        : DEFAULT_PROCESS_OPTIONS.maxProcessingMs,
     },
   }
 }

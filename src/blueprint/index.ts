@@ -1,16 +1,16 @@
 import {
-  type BlueprintDocumentFunctionConfig,
-  type BlueprintDocumentFunctionResourceEvent,
-  defineDocumentFunction,
+  type BlueprintDurableConfig,
+  type BlueprintFunctionResourceEventResourceDataset,
+  defineDurableFunction,
 } from '@sanity/blueprints'
 
 import {FUNCTION_FILTER, FUNCTION_PROJECTION} from '../shared/constants'
 
 export interface ShopifyVideoFunctionOptions extends Partial<
-  Omit<BlueprintDocumentFunctionConfig, 'event'>
+  Omit<BlueprintDurableConfig, 'event'>
 > {
   /** Limit the function to one dataset, e.g. `{type: 'dataset', id: 'projectId.production'}`. */
-  resource?: BlueprintDocumentFunctionResourceEvent['resource']
+  resource?: BlueprintFunctionResourceEventResourceDataset
 }
 
 /**
@@ -22,17 +22,22 @@ export interface ShopifyVideoFunctionOptions extends Partial<
  *
  * export default defineBlueprint({resources: [defineShopifyVideoFunction()]})
  * ```
+ *
+ * It is a durable function: while Shopify processes a video, the function is suspended between
+ * status checks instead of running.
  */
 export function defineShopifyVideoFunction(options: ShopifyVideoFunctionOptions = {}) {
   const {resource, name = 'shopify-video', ...rest} = options
-  return defineDocumentFunction({
-    // Waiting for Shopify to process a video happens inside the function, so it needs the
-    // maximum timeout. Most invocations finish in seconds.
-    timeout: 900,
+  return defineDurableFunction({
+    // Per step. A step makes a few Shopify and Content Lake requests, with retries.
+    timeout: 60,
+    // The whole run, including waiting for Shopify. Must exceed SHOPIFY_VIDEO_MAX_PROCESSING_MINUTES.
+    durableTimeout: 24 * 60 * 60,
     ...rest,
     name,
     src: rest.src ?? `functions/${name}`,
     event: {
+      type: 'document',
       on: ['create', 'update'],
       filter: FUNCTION_FILTER,
       projection: FUNCTION_PROJECTION as `{${string}}`,

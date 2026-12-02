@@ -2,7 +2,7 @@
 
 Upload videos from Sanity Studio to Shopify. Shopify hosts, transcodes and serves the video. Each video gets its own Shopify `video` metaobject, and Sanity keeps a `shopify.videoAsset` document with the preview image and playback sources.
 
-There is **no API route to host**. The Studio only reads and writes Sanity documents, and a [Sanity Function](https://www.sanity.io/docs/compute-and-ai/functions) does the Shopify work. That means it works the same in a hosted Studio (`*.sanity.studio`) and in a Studio embedded in Next.js, SvelteKit or anything else.
+There is **no API route to host**. The Studio only reads and writes Sanity documents, and a durable [Sanity Function](https://www.sanity.io/docs/compute-and-ai/functions) does the Shopify work. That means it works the same in a hosted Studio (`*.sanity.studio`) and in a Studio embedded in Next.js, SvelteKit or anything else.
 
 ```
 Studio                         Content Lake                      Sanity Function           Shopify
@@ -115,27 +115,27 @@ The projection returns `status`, `metaobjectId`, `handle` (the metaobject handle
 
 ## How it works
 
-Each upload is a `shopify.videoAsset` document that moves through these statuses. The function only wakes up for the ones in **bold**, which the Studio (or the function itself) sets to ask for work:
+Each upload is a `shopify.videoAsset` document that moves through these statuses. The function only starts for the ones in **bold**, which the Studio sets to ask for work:
 
-| Status               | Set by             | Meaning                                                                                                               |
-| -------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| **`requested`**      | Studio             | New upload. The function creates a Shopify staged upload target.                                                      |
-| `preparing`          | Function           | Working on `requested`.                                                                                               |
-| `awaitingUpload`     | Function           | A private upload ticket (`shopify-video-upload.<assetId>`) is ready. The Studio uploads the file straight to Shopify. |
-| **`uploaded`**       | Studio             | The file is in Shopify's staging bucket. The function calls `fileCreate`.                                             |
-| `processing`         | Function           | Waiting for Shopify to finish transcoding.                                                                            |
-| **`checkRequested`** | Function           | Still processing when one invocation's time ran out, so it hands off to a fresh invocation.                           |
-| **`syncRequested`**  | Studio             | Resync or Retry from the Studio.                                                                                      |
-| `syncing`            | Function           | Working on `syncRequested`.                                                                                           |
-| `ready`              | Function           | Metaobject upserted, video data stored.                                                                               |
-| `failed`             | Function or Studio | See the `error` field.                                                                                                |
+| Status              | Set by             | Meaning                                                                                                               |
+| ------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| **`requested`**     | Studio             | New upload. The function creates a Shopify staged upload target.                                                      |
+| `preparing`         | Function           | Working on `requested`.                                                                                               |
+| `awaitingUpload`    | Function           | A private upload ticket (`shopify-video-upload.<assetId>`) is ready. The Studio uploads the file straight to Shopify. |
+| **`uploaded`**      | Studio             | The file is in Shopify's staging bucket. The function calls `fileCreate`.                                             |
+| `processing`        | Function           | Waiting for Shopify to finish transcoding.                                                                            |
+| **`syncRequested`** | Studio             | Resync or Retry from the Studio.                                                                                      |
+| `syncing`           | Function           | Working on `syncRequested`.                                                                                           |
+| `ready`             | Function           | Metaobject upserted, video data stored.                                                                               |
+| `failed`            | Function or Studio | See the `error` field.                                                                                                |
 
 Some details that keep it safe:
 
-- **Only one invocation works on an asset at a time.** Every step starts with an optimistic `ifRevisionId` patch.
-- **The function never wakes itself in a loop.** Working statuses aren't in its filter.
+- **Only one run works on an asset at a time.** Each run starts by claiming the asset with an optimistic `ifRevisionId` patch.
+- **The function never triggers itself.** Working statuses aren't in its filter.
 - **Uploads can't overwrite each other.** The metaobject handle is the asset ID, never the filename.
-- **Waiting for Shopify is server-side.** Shopify has no "file ready" webhook, so the function checks the file's status with backoff for up to about 13 minutes. Then it hands off to a new invocation, up to 12 times (Sanity caps a chain at 16).
+- **Waiting for Shopify costs nothing.** Shopify has no "file ready" webhook, so the function checks the file's status: after 5s, 10s, 15s, 30s and 1 min, then every 2 min, and every 10 min once a video has been processing for an hour. It's a durable function, so between checks it's suspended rather than running, and the wait isn't limited by the function timeout. It gives up after 6 hours (`SHOPIFY_VIDEO_MAX_PROCESSING_MINUTES`).
+- **Resuming never repeats work.** Every side effect (claiming the asset, creating the Shopify file, upserting the metaobject) is a recorded durable step. When the function resumes, completed steps return their recorded result, so a resume can't create a second Shopify file. Steps that fail with a temporary error (throttling, 5xx, network) are retried. Permanent errors fail the asset straight away.
 - **A crashed function doesn't leave the Studio spinning forever.** Each working status has a `leaseUntil`. Once it passes, the Studio shows "Processing seems to have stopped" with a Retry button.
 - **Nothing is deleted in Shopify.** Removing a video from a field or deleting the asset leaves the Shopify file and metaobject in place.
 
@@ -156,30 +156,32 @@ shopifyVideo({
 
 ### Function environment variables
 
-| Variable                                      | Default   |                                                                 |
-| --------------------------------------------- | --------- | --------------------------------------------------------------- |
-| `SHOPIFY_SHOP_DOMAIN`                         |           | **Required.** `your-shop.myshopify.com`                         |
-| `SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET` |           | **Required.** Dev Dashboard app credentials.                    |
-| `SHOPIFY_ADMIN_ACCESS_TOKEN`                  |           | Use instead of client credentials for quick tests.              |
-| `SHOPIFY_API_VERSION`                         | `2026-10` |                                                                 |
-| `SHOPIFY_VIDEO_METAOBJECT_TYPE`               | `video`   |                                                                 |
-| `SHOPIFY_VIDEO_METAOBJECT_FIELD_KEY`          | `video`   | The `file_reference` field.                                     |
-| `SHOPIFY_VIDEO_METAOBJECT_TITLE_KEY`          | `title`   | Gets the filename. Skipped if the definition has no such field. |
-| `SHOPIFY_VIDEO_AUTO_CREATE_DEFINITION`        | `true`    | Set to `false` to require an existing definition.               |
-| `SHOPIFY_VIDEO_MAX_FILE_SIZE`                 |           | Bytes.                                                          |
-| `SHOPIFY_VIDEO_MAX_WAIT_SECONDS`              | `780`     | Per invocation. Keep it below the function `timeout` (900).     |
+| Variable                                      | Default   |                                                                                                   |
+| --------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------- |
+| `SHOPIFY_SHOP_DOMAIN`                         |           | **Required.** `your-shop.myshopify.com`                                                           |
+| `SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET` |           | **Required.** Dev Dashboard app credentials.                                                      |
+| `SHOPIFY_ADMIN_ACCESS_TOKEN`                  |           | Use instead of client credentials for quick tests.                                                |
+| `SHOPIFY_API_VERSION`                         | `2026-10` |                                                                                                   |
+| `SHOPIFY_VIDEO_METAOBJECT_TYPE`               | `video`   |                                                                                                   |
+| `SHOPIFY_VIDEO_METAOBJECT_FIELD_KEY`          | `video`   | The `file_reference` field.                                                                       |
+| `SHOPIFY_VIDEO_METAOBJECT_TITLE_KEY`          | `title`   | Gets the filename. Skipped if the definition has no such field.                                   |
+| `SHOPIFY_VIDEO_AUTO_CREATE_DEFINITION`        | `true`    | Set to `false` to require an existing definition.                                                 |
+| `SHOPIFY_VIDEO_MAX_FILE_SIZE`                 |           | Bytes.                                                                                            |
+| `SHOPIFY_VIDEO_MAX_PROCESSING_MINUTES`        | `360`     | Give up waiting for Shopify after this long. Keep it below the blueprint `durableTimeout` (24 h). |
 
 Set them with `npx sanity functions env add shopify-video KEY value`. Don't put secrets in the blueprint's `env` object, because it's committed to source control.
 
 ### Blueprint options
 
-`defineShopifyVideoFunction()` accepts the usual function options (`name`, `src`, `timeout`, `memory`, `robotToken`, `env`) plus `resource` to limit it to one dataset:
+`defineShopifyVideoFunction()` defines a durable function (`defineDurableFunction`). It accepts the usual function options (`name`, `src`, `timeout` per step, default 60 s; `durableTimeout` for the whole run, default 24 h; `memory`, `robotToken`, `env`), plus `resource` to limit it to one dataset:
 
 ```ts
 defineShopifyVideoFunction({resource: {type: 'dataset', id: 'yourProjectId.production'}})
 ```
 
 ## Troubleshooting
+
+- **Deploy fails on the durable function**: durable functions are marked experimental by Sanity (`@sanity/functions` 1.11 and `@sanity/blueprints` 0.35). Make sure both packages are up to date and that durable functions are available to your project.
 
 - **"The Shopify video function did not respond"**: the function isn't deployed, or it's deployed for a different dataset. Run `npx sanity blueprints deploy` and check `npx sanity functions logs shopify-video`.
 - **"Shopify token request failed"**: check the client ID and secret, and that the app is installed on `SHOPIFY_SHOP_DOMAIN`.

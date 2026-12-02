@@ -10,7 +10,6 @@ const PATHS = [
   'fileSize',
   'error',
   'leaseUntil',
-  'attempt',
   'shopifyFileId',
   'shopifyMetaobjectId',
   'handle',

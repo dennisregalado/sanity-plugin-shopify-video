@@ -18,11 +18,7 @@ export function useResyncAsset() {
       if (!asset.shopifyFileId) return
       setIsRequesting(true)
       try {
-        await client
-          .patch(asset._id)
-          .set({status: 'syncRequested', attempt: 0})
-          .unset(['error'])
-          .commit()
+        await client.patch(asset._id).set({status: 'syncRequested'}).unset(['error']).commit()
       } catch (error) {
         toast.push({
           status: 'error',

@@ -121,7 +121,7 @@ describe('createShopifyClient', () => {
 describe('shared helpers', () => {
   it('only wakes the function for trigger statuses', () => {
     expect(FUNCTION_FILTER).toBe(
-      '_type == "shopify.videoAsset" && status in ["requested", "uploaded", "checkRequested", "syncRequested"]'
+      '_type == "shopify.videoAsset" && status in ["requested", "uploaded", "syncRequested"]'
     )
   })
 

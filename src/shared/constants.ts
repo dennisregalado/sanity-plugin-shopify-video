@@ -25,11 +25,10 @@ export function uploadTicketId(assetId: string): string {
   return `${UPLOAD_TICKET_ID_PREFIX}${assetId}`
 }
 
-/** Statuses the Studio (or the function itself) sets to ask the function to do work. */
+/** Statuses the Studio sets to ask the function to do work. */
 export const TRIGGER_STATUSES = [
   'requested',
   'uploaded',
-  'checkRequested',
   'syncRequested',
 ] as const satisfies readonly VideoAssetStatus[]
 
@@ -57,4 +56,4 @@ export const FUNCTION_FILTER = `_type == "${VIDEO_ASSET_TYPE}" && status in [${T
   (status) => `"${status}"`
 ).join(', ')}]`
 
-export const FUNCTION_PROJECTION = `{_id, _rev, _type, status, filename, mimeType, fileSize, shopifyFileId, attempt}`
+export const FUNCTION_PROJECTION = `{_id, _rev, _type, status, filename, mimeType, fileSize, shopifyFileId}`

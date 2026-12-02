@@ -3,9 +3,8 @@
  *
  * - The Studio sets `requested`, uploads the file, then sets `uploaded`. It sets `syncRequested`
  *   for a resync.
- * - The function moves `requested` to `preparing` and then `awaitingUpload`; `uploaded`,
- *   `checkRequested` and `syncRequested` to `processing`/`syncing` and then `ready`, `failed`
- *   or `checkRequested` (hand-off to a fresh invocation).
+ * - The function moves `requested` to `preparing` and then `awaitingUpload`, and `uploaded` /
+ *   `syncRequested` to `processing` / `syncing` and then `ready` or `failed`.
  */
 export type VideoAssetStatus =
   | 'requested'
@@ -13,7 +12,6 @@ export type VideoAssetStatus =
   | 'awaitingUpload'
   | 'uploaded'
   | 'processing'
-  | 'checkRequested'
   | 'syncRequested'
   | 'syncing'
   | 'ready'
@@ -63,8 +61,6 @@ export interface VideoAssetDocument {
   error?: string | null
   /** ISO timestamp after which a working status is considered stalled. */
   leaseUntil?: string | null
-  /** How many times the function has re-scheduled a processing check. */
-  attempt?: number
   shopifyFileId?: string
   shopifyMetaobjectId?: string
   /** Shopify metaobject handle. Always equal to the asset `_id`. */
