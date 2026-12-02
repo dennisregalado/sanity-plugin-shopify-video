@@ -15,7 +15,12 @@ export interface Props extends Pick<ShopifyVideoInputProps, 'onChange'> {
   setDialogState: SetDialogState
 }
 
-export default function SelectAssets({asset: selectedAsset, config, onChange, setDialogState}: Props) {
+export default function SelectAssets({
+  asset: selectedAsset,
+  config,
+  onChange,
+  setDialogState,
+}: Props) {
   const handleSelect = useCallback<Required<VideosBrowserProps>['onSelect']>(
     (chosenAsset) => {
       if (!chosenAsset?._id) {

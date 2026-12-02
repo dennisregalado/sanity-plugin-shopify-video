@@ -123,4 +123,5 @@ Shopify remains the source of truth for the video file and metaobject. Sanity st
 ## Real app testing
 
 See [docs/nextjs-real-app-setup.md](docs/nextjs-real-app-setup.md) for installing the packed tarball, configuring Shopify custom data, and adding a Next.js App Router API route.
+
 # sanity-plugin-shopify-video

@@ -1,11 +1,4 @@
-import {
-  CalendarIcon,
-  CheckmarkIcon,
-  ClockIcon,
-  PlayIcon,
-  SearchIcon,
-  TagIcon,
-} from '@sanity/icons'
+import {CalendarIcon, CheckmarkIcon, ClockIcon, PlayIcon, SearchIcon, TagIcon} from '@sanity/icons'
 import {Box, Button, Card, Dialog, Flex, Grid, Inline, Stack, Text} from '@sanity/ui'
 import React from 'react'
 import {styled} from 'styled-components'
@@ -171,17 +164,14 @@ function DetailsDialog({
                     Used by
                   </Text>
                   {references.map((reference) => {
-                    const title =
-                      reference.title ||
-                      reference.name ||
-                      reference.slug?.current ||
-                      reference._id
+                    const referenceTitle =
+                      reference.title || reference.name || reference.slug?.current || reference._id
 
                     return (
                       <Card key={reference._id} border radius={2} padding={3}>
                         <Stack space={2}>
                           <Text size={1} weight="semibold">
-                            {title}
+                            {referenceTitle}
                           </Text>
                           <Text size={1} muted>
                             {reference._type}
@@ -235,7 +225,11 @@ export default function VideoInBrowser({
   }, [asset])
 
   React.useEffect(() => {
-    if (hasPreview || !currentAsset.shopifyFileId || attemptedSyncRef.current === currentAsset._id) {
+    if (
+      hasPreview ||
+      !currentAsset.shopifyFileId ||
+      attemptedSyncRef.current === currentAsset._id
+    ) {
       return undefined
     }
 
