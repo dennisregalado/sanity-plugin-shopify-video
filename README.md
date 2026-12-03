@@ -115,6 +115,37 @@ resolve: {
 
 Only `defineLocations({select, resolve})` resolvers are followed, and only direct references count.
 
+## Previews in your own types
+
+`ShopifyVideoMedia` is the preview `media` the plugin uses for its own types: it plays the video inline, muted and looping, at the lowest quality, behind a small poster, and only while on screen (6 at a time). Use it in the preview of any type that holds a `shopify.video` field:
+
+```tsx
+import {ShopifyVideoMedia} from 'sanity-plugin-shopify-video'
+
+defineType({
+  name: 'video',
+  type: 'object',
+  fields: [
+    defineField({name: 'upload', type: 'shopify.video'}),
+    defineField({name: 'alt', type: 'string'}),
+  ],
+  preview: {
+    select: {
+      alt: 'alt',
+      previewImage: 'upload.asset.video.previewImage',
+      sources: 'upload.asset.video.sources',
+    },
+    prepare: ({alt, previewImage, sources}) => ({
+      title: 'Video',
+      subtitle: alt,
+      media: <ShopifyVideoMedia video={{previewImage, sources}} />,
+    }),
+  },
+})
+```
+
+Without sources it shows the poster, and without either the video icon.
+
 ## Reading videos on the frontend
 
 Asset IDs have no `.` in them, so they're readable without a token. The `helpers` entry has no Studio or React dependencies:
