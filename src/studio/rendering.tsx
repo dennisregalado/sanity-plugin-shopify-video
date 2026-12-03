@@ -1,12 +1,13 @@
 import Input from '../components/Input'
-import VideoThumbnail from '../components/VideoThumbnail'
-import type {ShopifyPreviewImage, VideoAssetStatus} from '../shared/types'
+import VideoMedia from '../components/VideoMedia'
+import type {ShopifyPreviewImage, ShopifyVideoSource, VideoAssetStatus} from '../shared/types'
 import type {ShopifyVideoInputProps, ShopifyVideoPluginConfig} from './types'
 
 interface PreviewSelection {
   filename?: string
   status?: VideoAssetStatus
   previewImage?: ShopifyPreviewImage
+  sources?: ShopifyVideoSource[]
 }
 
 export function shopifyVideoFieldRendering(config: ShopifyVideoPluginConfig) {
@@ -25,13 +26,12 @@ export function shopifyVideoFieldRendering(config: ShopifyVideoPluginConfig) {
         filename: 'asset.filename',
         status: 'asset.status',
         previewImage: 'asset.video.previewImage',
+        sources: 'asset.video.sources',
       },
-      prepare: ({filename, status, previewImage}: PreviewSelection) => ({
+      prepare: ({filename, status, previewImage, sources}: PreviewSelection) => ({
         title: filename || 'Shopify video',
         subtitle: status && status !== 'ready' ? status : undefined,
-        media: previewImage?.url ? (
-          <VideoThumbnail asset={{video: {id: '', sources: [], previewImage}}} width={64} />
-        ) : null,
+        media: <VideoMedia video={{previewImage, sources}} />,
       }),
     },
   }

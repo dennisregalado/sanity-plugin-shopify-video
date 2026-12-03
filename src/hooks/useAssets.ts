@@ -1,4 +1,4 @@
-import {useMemo, useState} from 'react'
+import {useCallback, useMemo, useState} from 'react'
 import {createHookFromObservableFactory, type DocumentStore, useDocumentStore} from 'sanity'
 
 import {VIDEO_ASSET_TYPE} from '../shared/constants'
@@ -8,20 +8,21 @@ import {SANITY_API_VERSION} from './useClient'
 
 export const ASSET_SORT_OPTIONS = {
   createdDesc: {groq: '_createdAt desc', label: 'Newest first'},
-  createdAsc: {groq: '_createdAt asc', label: 'First created (oldest)'},
-  filenameAsc: {groq: 'filename asc', label: 'By filename (A-Z)'},
-  filenameDesc: {groq: 'filename desc', label: 'By filename (Z-A)'},
+  createdAsc: {groq: '_createdAt asc', label: 'Oldest first'},
+  filenameAsc: {groq: 'filename asc', label: 'Filename A–Z'},
+  filenameDesc: {groq: 'filename desc', label: 'Filename Z–A'},
 }
 
 export type SortOption = keyof typeof ASSET_SORT_OPTIONS
 
-export const PAGE_SIZE = 20
+/** How many more videos each scroll to the end loads. */
+export const BATCH_SIZE = 30
 
 interface QueryInput {
   documentStore: DocumentStore
   sort: SortOption
   searchQuery: string
-  page: number
+  limit: number
 }
 
 interface QueryResult {
@@ -29,21 +30,27 @@ interface QueryResult {
   items: VideoAssetDocument[]
 }
 
-const useAssetPage = createHookFromObservableFactory<QueryResult, QueryInput>(
-  ({documentStore, sort, searchQuery, page}) => {
+// Only what the cards and details need, so a long list stays light.
+const PROJECTION = /* groq */ `{
+  _id, _type, _createdAt, status, error, filename, leaseUntil, shopifyFileId,
+  shopifyMetaobjectId, handle, video
+}`
+
+const useAssetWindow = createHookFromObservableFactory<QueryResult, QueryInput>(
+  ({documentStore, sort, searchQuery, limit}) => {
     const search = createSearchFilter(searchQuery)
     const filter = [
       `_type == "${VIDEO_ASSET_TYPE}"`,
       `!(_id in path("drafts.**"))`,
       ...search.filter,
     ].join(' && ')
-    const start = page * PAGE_SIZE
 
-    // Count and slice on the server, so the browser never loads every asset.
+    // A live window from the start: growing `limit` loads the next batch, and edits anywhere in
+    // it (a status change, a new upload) show up without a refetch.
     return documentStore.listenQuery(
       /* groq */ `{
         "total": count(*[${filter}]),
-        "items": *[${filter}] | order(${ASSET_SORT_OPTIONS[sort].groq}) [${start}...${start + PAGE_SIZE}]
+        "items": *[${filter}] | order(${ASSET_SORT_OPTIONS[sort].groq}) [0...${limit}] ${PROJECTION}
       }`,
       search.params,
       {apiVersion: SANITY_API_VERSION}
@@ -53,35 +60,45 @@ const useAssetPage = createHookFromObservableFactory<QueryResult, QueryInput>(
 
 export default function useAssets() {
   const documentStore = useDocumentStore()
-  const [sort, setSort] = useState<SortOption>('createdDesc')
-  const [searchQuery, setSearchQuery] = useState('')
-  const [page, setPage] = useState(0)
+  const [sort, setSortState] = useState<SortOption>('createdDesc')
+  const [searchQuery, setSearchQueryState] = useState('')
+  const [limit, setLimit] = useState(BATCH_SIZE)
 
-  const [result, isLoading] = useAssetPage(
+  const [result, isLoading] = useAssetWindow(
     useMemo(
-      () => ({documentStore, sort, searchQuery, page}),
-      [documentStore, sort, searchQuery, page]
+      () => ({documentStore, sort, searchQuery, limit}),
+      [documentStore, sort, searchQuery, limit]
     )
   )
 
-  const total = result?.total ?? 0
+  // Keep showing the previous window while the next one loads, so the grid doesn't flash empty.
+  const [last, setLast] = useState<QueryResult | undefined>(undefined)
+  if (result && result !== last) setLast(result)
+  const current = result ?? last
+
+  const total = current?.total ?? 0
+  const assets = current?.items ?? []
+  const hasMore = assets.length < total
+
+  const loadMore = useCallback(() => {
+    if (!isLoading && hasMore) setLimit((value) => value + BATCH_SIZE)
+  }, [hasMore, isLoading])
 
   return {
-    assets: result?.items ?? [],
+    assets,
     total,
-    pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)),
-    page,
-    setPage,
+    hasMore,
+    loadMore,
     isLoading,
     sort,
     searchQuery,
     setSort: (value: SortOption) => {
-      setSort(value)
-      setPage(0)
+      setSortState(value)
+      setLimit(BATCH_SIZE)
     },
     setSearchQuery: (value: string) => {
-      setSearchQuery(value)
-      setPage(0)
+      setSearchQueryState(value)
+      setLimit(BATCH_SIZE)
     },
   }
 }

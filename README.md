@@ -18,6 +18,8 @@ field updates live ◄────────── status: ready + video data 
 
 ## Setup
 
+Requires Sanity Studio v6 (`sanity` ^6 with `@sanity/ui` ^4 and `@sanity/icons` ^5, which it already depends on).
+
 ### 1. Shopify app
 
 Create an app in the [Shopify Dev Dashboard](https://dev.shopify.com/dashboard), install it on your store, and copy its **Client ID** and **Client secret**. It needs these Admin API scopes:
@@ -63,14 +65,14 @@ If the project has no blueprint yet, create one:
 npx sanity blueprints init
 ```
 
-Add the function to `sanity.blueprint.ts`:
+Add the function to `sanity.blueprint.ts`. It's a durable function, and durable functions get no write token automatically, so `defineShopifyVideoResources` also defines the robot token it writes with (an `editor` on your project):
 
 ```ts
 import {defineBlueprint} from '@sanity/blueprints'
-import {defineShopifyVideoFunction} from 'sanity-plugin-shopify-video/blueprint'
+import {defineShopifyVideoResources} from 'sanity-plugin-shopify-video/blueprint'
 
 export default defineBlueprint({
-  resources: [defineShopifyVideoFunction()],
+  resources: [...defineShopifyVideoResources({projectId: 'yourProjectId'})],
 })
 ```
 
@@ -94,6 +96,20 @@ That's it. Upload a video in the Studio and watch the field go from _Preparing u
 ```sh
 npx sanity functions logs shopify-video
 ```
+
+### 4. "Used on N pages" (optional)
+
+If you use document locations (Presentation's `resolve.locations`, or sanity-plugin-visual-editor's), wrap them so Shopify video documents list the pages of the documents that use them. Each document is resolved by its own type's resolver, so no URL rules are repeated. While a video is processing or has failed, the banner says so instead, red with the error on failure.
+
+```ts
+import {withShopifyVideoLocations} from 'sanity-plugin-shopify-video'
+
+resolve: {
+  locations: withShopifyVideoLocations({page: …, post: …}),
+}
+```
+
+Only `defineLocations({select, resolve})` resolvers are followed, and only direct references count.
 
 ## Reading videos on the frontend
 
@@ -173,7 +189,7 @@ Set them with `npx sanity functions env add shopify-video KEY value`. Don't put 
 
 ### Blueprint options
 
-`defineShopifyVideoFunction()` defines a durable function (`defineDurableFunction`). It accepts the usual function options (`name`, `src`, `timeout` per step, default 60 s; `durableTimeout` for the whole run, default 24 h; `memory`, `robotToken`, `env`), plus `resource` to limit it to one dataset:
+`defineShopifyVideoResources({projectId, ...})` returns the robot token and the function. `defineShopifyVideoFunction()` is the function on its own, for when you pass your own `robotToken`. It's a durable function (`defineDurableFunction`) and accepts the usual function options (`name`, `src`, `timeout` per step, default 60 s; `durableTimeout` for the whole run, default 24 h; `memory`, `robotToken`, `env`), plus `resource` to limit it to one dataset:
 
 ```ts
 defineShopifyVideoFunction({resource: {type: 'dataset', id: 'yourProjectId.production'}})
@@ -181,7 +197,7 @@ defineShopifyVideoFunction({resource: {type: 'dataset', id: 'yourProjectId.produ
 
 ## Troubleshooting
 
-- **Deploy fails on the durable function**: durable functions are marked experimental by Sanity (`@sanity/functions` 1.11 and `@sanity/blueprints` 0.35). Make sure both packages are up to date and that durable functions are available to your project.
+- **Deploy fails on the durable function**: durable functions are marked experimental by Sanity (`@sanity/functions` 1.11 and `@sanity/blueprints` 0.34). Make sure both packages are up to date and that durable functions are available to your project.
 
 - **"The Shopify video function did not respond"**: the function isn't deployed, or it's deployed for a different dataset. Run `npx sanity blueprints deploy` and check `npx sanity functions logs shopify-video`.
 - **"Shopify token request failed"**: check the client ID and secret, and that the app is installed on `SHOPIFY_SHOP_DOMAIN`.

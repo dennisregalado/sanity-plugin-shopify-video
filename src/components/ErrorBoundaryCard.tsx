@@ -24,7 +24,7 @@ function ErrorBoundaryCard({children, schemaType}: Props) {
     return (
       <Card paddingX={[2, 3, 4, 4]} height="fill" shadow={1} overflow="auto">
         <Flex justify="flex-start" align="center" height="fill">
-          <Grid columns={1} gap={[2, 3, 4, 4]} paddingY={4}>
+          <Grid gridTemplateColumns={1} gap={[2, 3, 4, 4]} paddingY={4}>
             <Heading as="h1" size={1}>
               The <code>{PLUGIN_NAME}</code> plugin crashed
             </Heading>

@@ -137,7 +137,7 @@ function requestTicket({
                   () =>
                     finish(
                       new Error(
-                        'The Shopify video function did not respond. Check that it is deployed (npx sanity blueprints deploy) and its logs (npx sanity functions logs shopify-video).'
+                        "The Shopify video function didn't respond. Check that it's deployed."
                       )
                     ),
                   functionTimeoutMs

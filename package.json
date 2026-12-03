@@ -61,15 +61,16 @@
   "dependencies": {
     "@sanity/client": "^7.12.1",
     "@sanity/functions": "^1.11.1",
-    "@sanity/icons": "^3.0.0",
-    "@sanity/ui": "^3.2.0",
-    "@sanity/uuid": "^3.0.2"
+    "@sanity/uuid": "^3.0.2",
+    "@tanstack/react-virtual": "^3.14.31"
   },
   "devDependencies": {
     "@sanity/blueprints": "^0.35.0",
+    "@sanity/icons": "^5.4.0",
     "@sanity/pkg-utils": "^8.1.29",
     "@sanity/plugin-kit": "^4.0.20",
     "@sanity/semantic-release-preset": "^5.0.0",
+    "@sanity/ui": "^4.4.14",
     "@sanity/vision": "^6.0.0",
     "@types/node": "^26.6.11",
     "@types/react": "^19.0.10",
@@ -97,9 +98,11 @@
     "vitest": "^3.2.7"
   },
   "peerDependencies": {
-    "@sanity/blueprints": ">=0.35.0",
+    "@sanity/blueprints": ">=0.34.0",
+    "@sanity/icons": "^5.0.0",
+    "@sanity/ui": "^4.0.0",
     "react": "^18.3 || ^19",
-    "sanity": "^4.0.0 || ^5.0.0 || ^6.0.0",
+    "sanity": "^6.0.0",
     "styled-components": "^6"
   },
   "engines": {

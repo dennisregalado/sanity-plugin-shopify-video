@@ -15,11 +15,13 @@ const Label = styled.label`
   position: relative;
 `
 
-export interface FileInputButtonProps extends ButtonProps {
+// `onSelect` here is a file selection, not the button's DOM `select` event.
+export interface FileInputButtonProps extends Omit<ButtonProps, 'onSelect'> {
   onSelect: (files: FileList) => void
   accept: string
+  disabled?: boolean
 }
-export const FileInputButton = ({onSelect, accept, ...props}: FileInputButtonProps) => {
+export const FileInputButton = ({onSelect, accept, disabled, ...props}: FileInputButtonProps) => {
   const inputId = `FileSelect${useId()}`
   const inputRef = useRef<HTMLInputElement>(null)
   const handleSelect = useCallback<React.ChangeEventHandler<HTMLInputElement>>(
@@ -41,12 +43,14 @@ export const FileInputButton = ({onSelect, accept, ...props}: FileInputButtonPro
         id={inputId}
         onChange={handleSelect}
         value=""
+        disabled={disabled}
       />
       <Button
         onClick={handleButtonClick}
         mode="default"
         tone="primary"
         style={{width: '100%'}}
+        disabled={disabled}
         {...props}
       />
     </Label>

@@ -1,25 +1,26 @@
-import {SearchIcon, TrashIcon, UploadIcon} from '@sanity/icons'
-import {Button, CardTone, Flex, Inline, Stack, useToast} from '@sanity/ui'
-import React, {useCallback, useEffect, useReducer, useRef, useState} from 'react'
+import {type CardTone, Stack} from '@sanity/ui'
+import {useToast} from '@sanity/ui/toast'
+import React, {useCallback, useReducer, useRef, useState} from 'react'
 import type {SanityClient} from 'sanity'
 import {PatchEvent, set, setIfMissing, unset} from 'sanity'
 
 import {useResyncAsset} from '../hooks/useAssetActions'
 import {type DialogState, type SetDialogState} from '../hooks/useDialogState'
-import {VIDEO_FIELD_TYPE} from '../shared/constants'
+import {useOpenDocument} from '../hooks/useOpenDocument'
+import {isBusyStatus, VIDEO_FIELD_TYPE} from '../shared/constants'
 import type {VideoAssetDocument} from '../shared/types'
 import type {ShopifyVideoInputProps, ShopifyVideoPluginConfig} from '../studio/types'
 import {UploadCancelledError, type UploadPhase, uploadVideo} from '../studio/upload'
+import {trackUpload, untrackUpload, updateUpload, useTrackedUpload} from '../studio/uploads'
 import {getFileMimeType, isAcceptedMimeType} from '../util/mimeTypes'
 import AssetStatus from './AssetStatus'
-import {FileInputButton} from './FileInputButton'
+import FieldVideoCard from './FieldVideoCard'
 import InputBrowser from './InputBrowser'
 import {UploadCard} from './Uploader.styled'
 import UploadPlaceholder from './UploadPlaceholder'
 import {UploadProgress} from './UploadProgress'
-import VideoPlayer from './VideoPlayer'
 
-interface Props extends Pick<ShopifyVideoInputProps, 'onChange' | 'readOnly'> {
+interface Props extends Pick<ShopifyVideoInputProps, 'onChange' | 'readOnly' | 'path'> {
   config: ShopifyVideoPluginConfig
   client: SanityClient
   asset: VideoAssetDocument | null | undefined
@@ -74,9 +75,11 @@ export default function Uploader(props: Props) {
   const [dragState, setDragState] = useState<'valid' | 'invalid' | null>(null)
   const [upload, dispatch] = useReducer(reducer, IDLE)
   const {resync, isRequesting} = useResyncAsset()
+  const openDocument = useOpenDocument()
 
-  // Abort an in-flight upload when the field unmounts.
-  useEffect(() => () => abortRef.current?.abort(), [])
+  // Not aborted on unmount: setting the reference can create the document and remount the form.
+  // The upload carries on, and the remounted field picks up its progress from the store.
+  const tracked = useTrackedUpload(asset?._id)
 
   const acceptMimeString = config.acceptedMimeTypes.join(',')
 
@@ -111,6 +114,7 @@ export default function Uploader(props: Props) {
       const controller = new AbortController()
       abortRef.current = controller
       const previousRef = asset?._id
+      let assetId: string | undefined
       dispatch({type: 'start', filename: file.name})
 
       try {
@@ -119,12 +123,25 @@ export default function Uploader(props: Props) {
           file,
           functionTimeoutMs: config.functionTimeoutMs,
           signal: controller.signal,
-          onAssetCreated: (assetId) => {
-            dispatch({type: 'created', assetId})
-            setAssetReference(assetId)
+          onAssetCreated: (createdId) => {
+            assetId = createdId
+            trackUpload(createdId, {
+              filename: file.name,
+              phase: 'preparing',
+              progress: 0,
+              cancel: () => controller.abort(),
+            })
+            dispatch({type: 'created', assetId: createdId})
+            setAssetReference(createdId)
           },
-          onPhase: (phase) => dispatch({type: 'phase', phase}),
-          onProgress: (progress) => dispatch({type: 'progress', progress}),
+          onPhase: (phase) => {
+            dispatch({type: 'phase', phase})
+            if (assetId) updateUpload(assetId, {phase})
+          },
+          onProgress: (progress) => {
+            dispatch({type: 'progress', progress})
+            if (assetId) updateUpload(assetId, {progress})
+          },
         })
       } catch (error) {
         if (error instanceof UploadCancelledError) {
@@ -145,13 +162,17 @@ export default function Uploader(props: Props) {
         }
       } finally {
         abortRef.current = null
+        if (assetId) untrackUpload(assetId)
         dispatch({type: 'reset'})
       }
     },
     [asset?._id, client, config, onChange, readOnly, setAssetReference, toast, upload.phase]
   )
 
-  const handleCancel = useCallback(() => abortRef.current?.abort(), [])
+  const handleCancel = useCallback(() => {
+    if (abortRef.current) abortRef.current.abort()
+    else tracked?.cancel()
+  }, [tracked])
 
   const handleDrop: React.DragEventHandler<HTMLDivElement> = (event) => {
     event.preventDefault()
@@ -184,24 +205,29 @@ export default function Uploader(props: Props) {
     if (dragEnteredEls.current.length === 0) setDragState(null)
   }
 
-  const handleRemove = useCallback(() => {
-    onChange(PatchEvent.from([unset(['asset'])]))
+  // Empties the whole field, as the Mux input's "Clear field".
+  const handleClear = useCallback(() => {
+    onChange(PatchEvent.from([unset()]))
   }, [onChange])
 
   const handleResync = useCallback(() => {
     if (asset) resync(asset)
   }, [asset, resync])
 
-  if (upload.phase) {
+  // This instance's upload, or one a previous mount of this field started.
+  const active = upload.phase
+    ? {phase: upload.phase, progress: upload.progress, filename: upload.filename}
+    : tracked
+  if (active) {
     let progress = 0
-    if (upload.phase === 'uploading') progress = upload.progress
-    if (upload.phase === 'finishing') progress = 100
+    if (active.phase === 'uploading') progress = active.progress
+    if (active.phase === 'finishing') progress = 100
     return (
       <UploadProgress
         progress={progress}
-        filename={upload.filename}
-        text={PHASE_TEXT[upload.phase]}
-        onCancel={upload.phase === 'finishing' ? undefined : handleCancel}
+        filename={active.filename}
+        text={PHASE_TEXT[active.phase]}
+        onCancel={active.phase === 'finishing' ? undefined : handleCancel}
       />
     )
   }
@@ -217,49 +243,41 @@ export default function Uploader(props: Props) {
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDragEnter={handleDragEnter}
-        onPaste={() => undefined}
+        onPaste={(event) => {
+          const files = event.clipboardData?.files
+          if (files?.length) handleUpload(files)
+        }}
       >
         {asset ? (
-          <Stack space={2}>
+          <Stack gap={2}>
             <AssetStatus
               asset={asset}
-              isUploadingHere={upload.assetId === asset._id}
+              uploadingHere={Boolean(tracked) || upload.assetId === asset._id}
               onResync={readOnly ? undefined : handleResync}
               isResyncing={isRequesting}
             />
-            <VideoPlayer asset={asset}>
-              {!readOnly && (
-                <Flex justify="flex-end" padding={2}>
-                  <Inline space={2}>
-                    <FileInputButton
-                      accept={acceptMimeString}
-                      mode="bleed"
-                      icon={UploadIcon}
-                      text="Replace"
-                      onSelect={handleUpload}
-                    />
-                    <Button
-                      mode="bleed"
-                      icon={SearchIcon}
-                      text="Select"
-                      onClick={() => props.setDialogState('select-video')}
-                    />
-                    <Button
-                      mode="bleed"
-                      tone="critical"
-                      icon={TrashIcon}
-                      text="Remove"
-                      onClick={handleRemove}
-                    />
-                  </Inline>
-                </Flex>
-              )}
-            </VideoPlayer>
+            <FieldVideoCard
+              key={asset._id}
+              asset={asset}
+              readOnly={readOnly}
+              accept={acceptMimeString}
+              onView={() => openDocument(asset, [...props.path, 'asset'])}
+              onBrowse={() => props.setDialogState('select-video')}
+              onUpload={handleUpload}
+              onResync={handleResync}
+              canResync={
+                !readOnly &&
+                !isRequesting &&
+                Boolean(asset.shopifyFileId) &&
+                !isBusyStatus(asset.status)
+              }
+              onClear={handleClear}
+            />
           </Stack>
         ) : (
           <UploadPlaceholder
             accept={acceptMimeString}
-            hovering={dragState !== null}
+            dragState={dragState}
             onSelect={handleUpload}
             readOnly={!!readOnly}
             setDialogState={props.setDialogState}
@@ -267,7 +285,12 @@ export default function Uploader(props: Props) {
         )}
       </UploadCard>
       {props.dialogState === 'select-video' && (
-        <InputBrowser asset={asset} onChange={onChange} setDialogState={props.setDialogState} />
+        <InputBrowser
+          asset={asset}
+          onChange={onChange}
+          path={props.path}
+          setDialogState={props.setDialogState}
+        />
       )}
     </>
   )

@@ -14,6 +14,7 @@ export type {
   VideoAssetDocument,
   VideoAssetStatus,
 } from './shared/types'
+export {withShopifyVideoLocations} from './studio/locations'
 export type {ShopifyVideoPluginConfig} from './studio/types'
 
 export const defaultConfig: ShopifyVideoPluginConfig = {

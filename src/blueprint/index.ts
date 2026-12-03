@@ -2,6 +2,7 @@ import {
   type BlueprintDurableConfig,
   type BlueprintFunctionResourceEventResourceDataset,
   defineDurableFunction,
+  defineRobotToken,
 } from '@sanity/blueprints'
 
 import {FUNCTION_FILTER, FUNCTION_PROJECTION} from '../shared/constants'
@@ -14,14 +15,8 @@ export interface ShopifyVideoFunctionOptions extends Partial<
 }
 
 /**
- * Blueprint resource for the Shopify video function. Add it to `sanity.blueprint.ts`:
- *
- * ```ts
- * import {defineBlueprint} from '@sanity/blueprints'
- * import {defineShopifyVideoFunction} from 'sanity-plugin-shopify-video/blueprint'
- *
- * export default defineBlueprint({resources: [defineShopifyVideoFunction()]})
- * ```
+ * The durable function resource on its own. It needs a token that can write documents: pass
+ * `robotToken`, or use {@link defineShopifyVideoResources}, which defines one.
  *
  * It is a durable function: while Shopify processes a video, the function is suspended between
  * status checks instead of running.
@@ -44,4 +39,36 @@ export function defineShopifyVideoFunction(options: ShopifyVideoFunctionOptions 
       ...(resource ? {resource} : {}),
     },
   })
+}
+
+export interface ShopifyVideoResourcesOptions extends ShopifyVideoFunctionOptions {
+  /** The Sanity project the function writes to. The robot token gets the editor role on it. */
+  projectId: string
+}
+
+/**
+ * The function plus the robot token it writes with. Durable functions, unlike plain document
+ * functions, get no write token automatically. Spread it into `sanity.blueprint.ts`:
+ *
+ * ```ts
+ * import {defineBlueprint} from '@sanity/blueprints'
+ * import {defineShopifyVideoResources} from 'sanity-plugin-shopify-video/blueprint'
+ *
+ * export default defineBlueprint({
+ *   resources: [...defineShopifyVideoResources({projectId: 'yourProjectId'})],
+ * })
+ * ```
+ */
+export function defineShopifyVideoResources(options: ShopifyVideoResourcesOptions) {
+  const {projectId, ...functionOptions} = options
+  const name = functionOptions.name ?? 'shopify-video'
+  const robotName = `${name}-robot`
+  return [
+    defineRobotToken({
+      name: robotName,
+      label: 'Shopify video function',
+      memberships: [{resourceType: 'project', resourceId: projectId, roleNames: ['editor']}],
+    }),
+    defineShopifyVideoFunction({...functionOptions, robotToken: `$.resources.${robotName}`}),
+  ]
 }

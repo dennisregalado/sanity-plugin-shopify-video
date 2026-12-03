@@ -31,6 +31,7 @@ const Input = (props: InputProps) => {
           <Uploader
             config={props.config}
             onChange={props.onChange}
+            path={props.path}
             readOnly={props.readOnly}
             client={client}
             asset={asset.value}
