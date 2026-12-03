@@ -24,10 +24,14 @@ export interface CreateShopifyVideoHandlerOptions {
 }
 
 /**
- * Creates the durable Sanity Function handler. Re-export it from your function's `index.ts`:
+ * Creates the durable Sanity Function handler. Use the default one from your function's
+ * `index.ts`, imported then exported (the deploy installs only packages it finds in `import`
+ * statements, so a bare `export {handler} from` ships without this package):
  *
  * ```ts
- * export {handler} from 'sanity-plugin-shopify-video/function'
+ * import {handler as shopifyVideoHandler} from 'sanity-plugin-shopify-video/function'
+ *
+ * export const handler = shopifyVideoHandler
  * ```
  */
 export function createShopifyVideoHandler(options: CreateShopifyVideoHandlerOptions = {}) {
