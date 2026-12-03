@@ -1,6 +1,6 @@
 {
   "name": "sanity-plugin-shopify-video",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Upload videos from Sanity Studio to Shopify. A Sanity Function handles the server side: no API route to host.",
   "keywords": [
     "sanity",
@@ -116,6 +116,21 @@
   "types": "./dist/index.d.ts",
   "peerDependenciesMeta": {
     "@sanity/blueprints": {
+      "optional": true
+    },
+    "@sanity/icons": {
+      "optional": true
+    },
+    "@sanity/ui": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "sanity": {
+      "optional": true
+    },
+    "styled-components": {
       "optional": true
     }
   }
