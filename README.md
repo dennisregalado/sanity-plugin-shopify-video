@@ -76,11 +76,15 @@ export default defineBlueprint({
 })
 ```
 
-Create `functions/shopify-video/index.ts`:
+Create `functions/shopify-video/index.ts`. Import the handler, then export it:
 
 ```ts
-export {handler} from 'sanity-plugin-shopify-video/function'
+import {handler as shopifyVideoHandler} from 'sanity-plugin-shopify-video/function'
+
+export const handler = shopifyVideoHandler
 ```
+
+Don't shorten this to `export {handler} from '…'`. The deploy installs only the packages it finds in `import` statements, so a re-export ships the function without this package and it fails with `ERR_MODULE_NOT_FOUND`. Add the package to the function's own `package.json` too (`npm install sanity-plugin-shopify-video` in `functions/shopify-video`).
 
 Deploy, then give the function your Shopify credentials:
 
