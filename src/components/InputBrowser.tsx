@@ -15,9 +15,9 @@ const StyledDialog = styled(Dialog)`
 export default function InputBrowser({
   setDialogState,
   asset,
-  config,
   onChange,
-}: Pick<SelectAssetProps, 'onChange' | 'asset' | 'config'> & {
+  path,
+}: Pick<SelectAssetProps, 'onChange' | 'asset' | 'path'> & {
   setDialogState: SetDialogState
 }) {
   const id = `InputBrowser${useId()}`
@@ -30,12 +30,7 @@ export default function InputBrowser({
       onClose={handleClose}
       width={2}
     >
-      <SelectAsset
-        asset={asset}
-        config={config}
-        onChange={onChange}
-        setDialogState={setDialogState}
-      />
+      <SelectAsset asset={asset} onChange={onChange} path={path} setDialogState={setDialogState} />
     </StyledDialog>
   )
 }

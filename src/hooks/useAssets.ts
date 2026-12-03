@@ -1,68 +1,104 @@
-import {useMemo, useState} from 'react'
-import {collate, createHookFromObservableFactory, DocumentStore, useDocumentStore} from 'sanity'
+import {useCallback, useMemo, useState} from 'react'
+import {createHookFromObservableFactory, type DocumentStore, useDocumentStore} from 'sanity'
 
-import {SANITY_API_VERSION} from '../hooks/useClient'
+import {VIDEO_ASSET_TYPE} from '../shared/constants'
+import type {VideoAssetDocument} from '../shared/types'
 import {createSearchFilter} from '../util/createSearchFilter'
-import type {VideoAssetDocument} from '../util/types'
+import {SANITY_API_VERSION} from './useClient'
 
 export const ASSET_SORT_OPTIONS = {
   createdDesc: {groq: '_createdAt desc', label: 'Newest first'},
-  createdAsc: {groq: '_createdAt asc', label: 'First created (oldest)'},
-  filenameAsc: {groq: 'filename asc', label: 'By filename (A-Z)'},
-  filenameDesc: {groq: 'filename desc', label: 'By filename (Z-A)'},
+  createdAsc: {groq: '_createdAt asc', label: 'Oldest first'},
+  filenameAsc: {groq: 'filename asc', label: 'Filename A–Z'},
+  filenameDesc: {groq: 'filename desc', label: 'Filename Z–A'},
 }
 
 export type SortOption = keyof typeof ASSET_SORT_OPTIONS
 
-const useAssetDocuments = createHookFromObservableFactory<
-  VideoAssetDocument[],
-  {
-    documentStore: DocumentStore
-    sort: SortOption
-    searchQuery: string
-  }
->(({documentStore, sort, searchQuery}) => {
-  const search = createSearchFilter(searchQuery)
-  const filter = [`_type == "shopify.videoAsset"`, ...search.filter].filter(Boolean).join(' && ')
+/** How many more videos each scroll to the end loads. */
+export const BATCH_SIZE = 30
 
-  const sortFragment = ASSET_SORT_OPTIONS[sort].groq
-  return documentStore.listenQuery(
-    /* groq */ `*[${filter}] | order(${sortFragment})`,
-    search.params,
-    {
-      apiVersion: SANITY_API_VERSION,
-    }
-  )
-})
+interface QueryInput {
+  documentStore: DocumentStore
+  sort: SortOption
+  searchQuery: string
+  limit: number
+}
+
+interface QueryResult {
+  total: number
+  items: VideoAssetDocument[]
+}
+
+// Only what the cards and details need, so a long list stays light.
+const PROJECTION = /* groq */ `{
+  _id, _type, _createdAt, status, error, filename, leaseUntil, shopifyFileId,
+  shopifyMetaobjectId, handle, video
+}`
+
+const useAssetWindow = createHookFromObservableFactory<QueryResult, QueryInput>(
+  ({documentStore, sort, searchQuery, limit}) => {
+    const search = createSearchFilter(searchQuery)
+    const filter = [
+      `_type == "${VIDEO_ASSET_TYPE}"`,
+      `!(_id in path("drafts.**"))`,
+      ...search.filter,
+    ].join(' && ')
+
+    // A live window from the start: growing `limit` loads the next batch, and edits anywhere in
+    // it (a status change, a new upload) show up without a refetch.
+    return documentStore.listenQuery(
+      /* groq */ `{
+        "total": count(*[${filter}]),
+        "items": *[${filter}] | order(${ASSET_SORT_OPTIONS[sort].groq}) [0...${limit}] ${PROJECTION}
+      }`,
+      search.params,
+      {apiVersion: SANITY_API_VERSION}
+    )
+  }
+)
 
 export default function useAssets() {
   const documentStore = useDocumentStore()
-  const [sort, setSort] = useState<SortOption>('createdDesc')
-  const [searchQuery, setSearchQuery] = useState('')
+  const [sort, setSortState] = useState<SortOption>('createdDesc')
+  const [searchQuery, setSearchQueryState] = useState('')
+  const [limit, setLimit] = useState(BATCH_SIZE)
 
-  const [assetDocuments = [], isLoading] = useAssetDocuments(
-    useMemo(() => ({documentStore, sort, searchQuery}), [documentStore, sort, searchQuery])
+  const [result, isLoading] = useAssetWindow(
+    useMemo(
+      () => ({documentStore, sort, searchQuery, limit}),
+      [documentStore, sort, searchQuery, limit]
+    )
   )
 
-  const assets = useMemo(
-    () =>
-      // Avoid displaying both drafts & published assets by collating them together and giving preference to drafts
-      collate<VideoAssetDocument>(assetDocuments).map(
-        (collated) =>
-          ({
-            ...(collated.draft || collated.published || {}),
-            _id: collated.id,
-          }) as VideoAssetDocument
-      ),
-    [assetDocuments]
-  )
+  // Keep showing the previous window while the next one loads, so the grid doesn't flash empty.
+  const [last, setLast] = useState<QueryResult | undefined>(undefined)
+  if (result && result !== last) setLast(result)
+  const current = result ?? last
+
+  const total = current?.total ?? 0
+  const assets = current?.items ?? []
+  const hasMore = assets.length < total
+
+  const loadMore = useCallback(() => {
+    if (!isLoading && hasMore) setLimit((value) => value + BATCH_SIZE)
+  }, [hasMore, isLoading])
 
   return {
     assets,
+    total,
+    hasMore,
+    loadMore,
     isLoading,
     sort,
     searchQuery,
-    setSort,
-    setSearchQuery,
+    setSort: (value: SortOption) => {
+      setSortState(value)
+      setLimit(BATCH_SIZE)
+    },
+    setSearchQuery: (value: string) => {
+      setSearchQueryState(value)
+      setLimit(BATCH_SIZE)
+    },
   }
 }

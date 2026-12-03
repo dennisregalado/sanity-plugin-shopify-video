@@ -1,84 +1,36 @@
-/* eslint-disable no-console */
-import {Button, Card, Flex, Grid, Heading, Inline, Text, useToast} from '@sanity/ui'
-import React, {memo, useCallback, useRef} from 'react'
-import scrollIntoView from 'scroll-into-view-if-needed'
-import {clear} from 'suspend-react'
-import {useErrorBoundary} from 'use-error-boundary'
+import {Button, Card, ErrorBoundary, Flex, Grid, Heading, Inline, Text} from '@sanity/ui'
+import React, {memo, useCallback, useState} from 'react'
 
-import {name} from '../util/constants'
-import {type ShopifyVideoInputProps} from '../util/types'
+import {PLUGIN_NAME} from '../shared/constants'
+import type {ShopifyVideoInputProps} from '../studio/types'
 
 export interface Props extends Pick<ShopifyVideoInputProps, 'schemaType'> {
   children: React.ReactNode
 }
-function ErrorBoundaryCard(props: Props) {
-  const {children, schemaType} = props
-  const {push: pushToast} = useToast()
-  const errorRef = useRef(null)
-  const {ErrorBoundary, didCatch, error, reset} = useErrorBoundary({
-    onDidCatch: (err, errorInfo) => {
-      console.group(err.toString())
-      console.groupCollapsed('console.error')
-      console.error(err)
-      console.groupEnd()
-      if (err.stack) {
-        console.groupCollapsed('error.stack')
-        console.log(err.stack)
-        console.groupEnd()
-      }
-      if (errorInfo?.componentStack) {
-        console.groupCollapsed('errorInfo.componentStack')
-        console.log(errorInfo.componentStack)
-        console.groupEnd()
-      }
-      console.groupEnd()
-      pushToast({
-        status: 'error',
-        title: 'Plugin crashed',
-        description: (
-          <Flex align="center">
-            <Inline space={1}>
-              An error happened while rendering
-              <Button
-                padding={1}
-                fontSize={1}
-                style={{transform: 'translateY(1px)'}}
-                mode="ghost"
-                text={schemaType.title}
-                onClick={() => {
-                  if (errorRef.current) {
-                    scrollIntoView(errorRef.current, {
-                      behavior: 'smooth',
-                      scrollMode: 'if-needed',
-                      block: 'center',
-                    })
-                  }
-                }}
-              />
-            </Inline>
-          </Flex>
-        ),
-      })
+
+function ErrorBoundaryCard({children, schemaType}: Props) {
+  const [error, setError] = useState<Error | null>(null)
+  const handleCatch = useCallback(
+    ({error: caught}: {error: Error}) => {
+      // eslint-disable-next-line no-console
+      console.error(`[${PLUGIN_NAME}] ${schemaType.title || schemaType.name} crashed`, caught)
+      setError(caught)
     },
-  })
-  const handleRetry = useCallback(() => {
-    // Purge request cache before retrying, otherwise the cached errors will rethrow
-    clear([name])
+    [schemaType]
+  )
+  const handleRetry = useCallback(() => setError(null), [])
 
-    reset()
-  }, [reset])
-
-  if (didCatch) {
+  if (error) {
     return (
-      <Card ref={errorRef} paddingX={[2, 3, 4, 4]} height="fill" shadow={1} overflow="auto">
+      <Card paddingX={[2, 3, 4, 4]} height="fill" shadow={1} overflow="auto">
         <Flex justify="flex-start" align="center" height="fill">
-          <Grid columns={1} gap={[2, 3, 4, 4]}>
-            <Heading as="h1">
-              The <code>{name}</code> plugin crashed
+          <Grid gridTemplateColumns={1} gap={[2, 3, 4, 4]} paddingY={4}>
+            <Heading as="h1" size={1}>
+              The <code>{PLUGIN_NAME}</code> plugin crashed
             </Heading>
-            {error?.message && (
+            {error.message && (
               <Card padding={3} tone="critical" shadow={1} radius={2}>
-                <Text>{error.message}</Text>
+                <Text size={1}>{error.message}</Text>
               </Card>
             )}
             <Inline>
@@ -90,7 +42,7 @@ function ErrorBoundaryCard(props: Props) {
     )
   }
 
-  return <ErrorBoundary>{children}</ErrorBoundary>
+  return <ErrorBoundary onCatch={handleCatch}>{children}</ErrorBoundary>
 }
 
 export default memo(ErrorBoundaryCard)

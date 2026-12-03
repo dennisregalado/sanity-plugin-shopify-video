@@ -2,10 +2,10 @@ import {visionTool} from '@sanity/vision'
 import {defineConfig} from 'sanity'
 import {structureTool} from 'sanity/structure'
 
-import {shopifyVideoInput} from './src/_exports'
+import {shopifyVideo} from './src'
 
 export default defineConfig({
-  name: 'sanity-plugin-shopify-videos',
+  name: 'sanity-plugin-shopify-video',
   projectId: 'lb871prh',
   dataset: 'production',
   schema: {
@@ -25,11 +25,5 @@ export default defineConfig({
       },
     ],
   },
-  plugins: [
-    structureTool(),
-    shopifyVideoInput({
-      apiEndpoint: '/api/shopify-video',
-    }),
-    visionTool(),
-  ],
+  plugins: [structureTool(), shopifyVideo(), visionTool()],
 })
