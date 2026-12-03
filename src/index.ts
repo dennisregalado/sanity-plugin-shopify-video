@@ -5,6 +5,7 @@ import {shopifyVideoFieldRendering} from './studio/rendering'
 import {schemaTypes, shopifyVideoField} from './studio/schema'
 import type {ShopifyVideoPluginConfig} from './studio/types'
 
+export {default as ShopifyVideoMedia} from './components/VideoMedia'
 export {pickVideoSource} from './shared/sources'
 export type {
   ShopifyPreviewImage,
