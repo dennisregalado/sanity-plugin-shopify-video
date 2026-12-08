@@ -1,10 +1,11 @@
 import {useCallback, useMemo, useState} from 'react'
-import {createHookFromObservableFactory, type DocumentStore, useDocumentStore} from 'sanity'
+import {type DocumentStore, useDocumentStore} from 'sanity'
 
 import {VIDEO_ASSET_TYPE} from '../shared/constants'
 import type {VideoAssetDocument} from '../shared/types'
 import {createSearchFilter} from '../util/createSearchFilter'
 import {SANITY_API_VERSION} from './useClient'
+import {type Subscribable, useObservableValue} from './useObservableValue'
 
 export const ASSET_SORT_OPTIONS = {
   createdDesc: {groq: '_createdAt desc', label: 'Newest first'},
@@ -36,27 +37,30 @@ const PROJECTION = /* groq */ `{
   shopifyMetaobjectId, handle, video
 }`
 
-const useAssetWindow = createHookFromObservableFactory<QueryResult, QueryInput>(
-  ({documentStore, sort, searchQuery, limit}) => {
-    const search = createSearchFilter(searchQuery)
-    const filter = [
-      `_type == "${VIDEO_ASSET_TYPE}"`,
-      `!(_id in path("drafts.**"))`,
-      ...search.filter,
-    ].join(' && ')
+function assetWindow({
+  documentStore,
+  sort,
+  searchQuery,
+  limit,
+}: QueryInput): Subscribable<QueryResult> {
+  const search = createSearchFilter(searchQuery)
+  const filter = [
+    `_type == "${VIDEO_ASSET_TYPE}"`,
+    `!(_id in path("drafts.**"))`,
+    ...search.filter,
+  ].join(' && ')
 
-    // A live window from the start: growing `limit` loads the next batch, and edits anywhere in
-    // it (a status change, a new upload) show up without a refetch.
-    return documentStore.listenQuery(
-      /* groq */ `{
-        "total": count(*[${filter}]),
-        "items": *[${filter}] | order(${ASSET_SORT_OPTIONS[sort].groq}) [0...${limit}] ${PROJECTION}
-      }`,
-      search.params,
-      {apiVersion: SANITY_API_VERSION}
-    )
-  }
-)
+  // A live window from the start: growing `limit` loads the next batch, and edits anywhere in
+  // it (a status change, a new upload) show up without a refetch.
+  return documentStore.listenQuery(
+    /* groq */ `{
+      "total": count(*[${filter}]),
+      "items": *[${filter}] | order(${ASSET_SORT_OPTIONS[sort].groq}) [0...${limit}] ${PROJECTION}
+    }`,
+    search.params,
+    {apiVersion: SANITY_API_VERSION}
+  )
+}
 
 export default function useAssets() {
   const documentStore = useDocumentStore()
@@ -64,12 +68,15 @@ export default function useAssets() {
   const [searchQuery, setSearchQueryState] = useState('')
   const [limit, setLimit] = useState(BATCH_SIZE)
 
-  const [result, isLoading] = useAssetWindow(
+  const query = useObservableValue(
     useMemo(
-      () => ({documentStore, sort, searchQuery, limit}),
+      () => assetWindow({documentStore, sort, searchQuery, limit}),
       [documentStore, sort, searchQuery, limit]
     )
   )
+  // As before: a failed query goes to the nearest error boundary.
+  if (query.error) throw query.error
+  const {value: result, isLoading} = query
 
   // Keep showing the previous window while the next one loads, so the grid doesn't flash empty.
   const [last, setLast] = useState<QueryResult | undefined>(undefined)

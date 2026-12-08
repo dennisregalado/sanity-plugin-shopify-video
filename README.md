@@ -18,7 +18,9 @@ field updates live ◄────────── status: ready + video data 
 
 ## Setup
 
-Requires Sanity Studio v6 (`sanity` ^6 with `@sanity/ui` ^4 and `@sanity/icons` ^5, which it already depends on).
+Requires Sanity Studio v7: `sanity` ^7, `react` and `react-dom` ^19.3.1, `styled-components` ^6.7, with `@sanity/ui` ^4 and `@sanity/icons` ^5, which it already depends on. Node.js 22.21 or later.
+
+On Studio v6, stay on the 1.x release line: `npm install sanity-plugin-shopify-video@^1`.
 
 ### 1. Shopify app
 

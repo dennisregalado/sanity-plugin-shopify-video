@@ -1,7 +1,7 @@
-import {useCallback, useContext} from 'react'
+import {useCallback} from 'react'
 import {getPublishedId, type Path} from 'sanity'
 import {useRouter} from 'sanity/router'
-import {PaneRouterContext} from 'sanity/structure'
+import {usePaneRouter} from 'sanity/structure'
 
 /**
  * Opens a document beside the one being edited, as a reference field does: a pane to the right in
@@ -12,7 +12,7 @@ import {PaneRouterContext} from 'sanity/structure'
  * so for any other document it is left empty.
  */
 export function useOpenDocument() {
-  const paneRouter = useContext(PaneRouterContext)
+  const paneRouter = usePaneRouter()
   const {navigateIntent} = useRouter()
 
   return useCallback(

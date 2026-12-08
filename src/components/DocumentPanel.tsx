@@ -1,8 +1,12 @@
 /**
  * The Studio's own document pane (Published / Draft chips, actions, form, footer), shown next to
- * the Videos grid. Same recipe as Presentation and sanity-plugin-visual-editor, with public
- * `sanity/structure` exports only: `StructureToolProvider` → `PaneLayout` → a minimal
- * `PaneRouterContext` → `DocumentPane`.
+ * the Videos grid. Same recipe as Presentation and sanity-plugin-visual-editor:
+ * `StructureToolProvider` → `PaneLayout` → a minimal `PaneRouterContext` → `DocumentPane`.
+ *
+ * Studio v7 has no public way to embed a document pane, so `DocumentPane` and
+ * `StructureToolProvider` come from its private structure entry (not covered by semver; check them
+ * on every Studio upgrade), and the context from `sanity/_singletons`. That entry may only be
+ * imported from lazily loaded code, which is why `StudioTool` loads this module with `lazy()`.
  *
  * The pane router is a small stack: reference links open the referenced document in the pane, and
  * the header's close button (the router's `BackLink`) goes back, closing the pane from the video.
@@ -17,8 +21,13 @@ import {
   useMemo,
   useRef,
 } from 'react'
+import {
+  DocumentPane,
+  StructureToolProvider,
+} from 'sanity/_dangerously_use_private_internals_that_do_not_follow_semver/structure'
+import {PaneRouterContext} from 'sanity/_singletons'
 import {useRouter} from 'sanity/router'
-import {DocumentPane, PaneLayout, PaneRouterContext, StructureToolProvider} from 'sanity/structure'
+import {PaneLayout} from 'sanity/structure'
 
 type PaneParams = Record<string, string | undefined>
 
