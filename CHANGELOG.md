@@ -5,6 +5,27 @@
 All notable changes to this project will be documented in this file. See
 [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## 2.0.0 (2026-12-08)
+
+### ⚠ BREAKING CHANGES
+
+- Requires Sanity Studio v7. Studio v6 is no longer supported; stay on 1.x for v6.
+- Peer dependencies are now `sanity` ^7.0.0, `react` ^19.3.1, `react-dom` ^19.3.1 (new, optional
+  like the other Studio peers) and `styled-components` ^6.7.0. `@sanity/ui` ^4 and
+  `@sanity/icons` ^5 are unchanged.
+- Requires Node.js 22.21 or later.
+
+### Changes
+
+- No change to the plugin's public API: `shopifyVideo`, `defaultConfig`, `ShopifyVideoMedia`,
+  `pickVideoSource`, `withShopifyVideoLocations` and the `function`, `blueprint` and `helpers`
+  entries are the same.
+- Imports updated for the names Studio v7 moved out of `sanity` and `sanity/structure`. The
+  asset grid and the field's live asset status now read through the public document and preview
+  stores instead of `createHookFromObservableFactory` and `useDocumentValues`.
+- The Videos tool's document pane still embeds the Studio's `DocumentPane`, which v7 only offers
+  from its private (non-semver) structure entry. It is now loaded lazily, as v7 requires.
+
 ## [3.0.0](https://github.com/sanity-io/sanity-plugin-mux-input/compare/v2.19.1...v3.0.0) (2026-06-11)
 
 ### ⚠ BREAKING CHANGES

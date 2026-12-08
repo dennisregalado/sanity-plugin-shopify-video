@@ -1,13 +1,16 @@
 import {PlayIcon} from '@sanity/icons/Play'
 import {Box, Flex} from '@sanity/ui'
-import {useCallback, useState} from 'react'
+import {lazy, Suspense, useCallback, useState} from 'react'
 import type {Tool} from 'sanity'
 
 import {VIDEO_ASSET_TYPE} from '../shared/constants'
 import type {VideoAssetDocument} from '../shared/types'
 import type {ShopifyVideoPluginConfig} from '../studio/types'
-import DocumentPanel, {type PanelEntry} from './DocumentPanel'
+import type {PanelEntry} from './DocumentPanel'
 import VideosBrowser from './VideosBrowser'
+
+// Lazy: it imports Studio internals that v7 allows only in lazily loaded code.
+const DocumentPanel = lazy(() => import('./DocumentPanel'))
 
 /**
  * The Videos tool: the masonry grid, and the Studio's own document pane on the right for the
@@ -39,7 +42,9 @@ function StudioTool() {
             borderLeft: '1px solid var(--card-border-color)',
           }}
         >
-          <DocumentPanel stack={stack} onChange={setStack} />
+          <Suspense fallback={null}>
+            <DocumentPanel stack={stack} onChange={setStack} />
+          </Suspense>
         </Box>
       )}
     </Flex>
