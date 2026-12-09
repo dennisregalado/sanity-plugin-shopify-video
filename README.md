@@ -250,6 +250,8 @@ npm run check     # lint, type-check, test, build
 npm run dev       # local Studio, using sanity.config.ts in this repo
 ```
 
+To release, bump `version` in `package.json` and merge to `main`. The `Publish` workflow publishes that version to npm with trusted publishing (no token), then tags `v<version>` and creates the GitHub release. A merge that doesn't change the version publishes nothing.
+
 This repo has its own `sanity.blueprint.ts` and `functions/shopify-video`, which point at `src/`, for testing the function against a real project.
 
 ## License
