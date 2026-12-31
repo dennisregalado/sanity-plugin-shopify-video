@@ -115,9 +115,11 @@ function requestTicket({
 
     // Listen before creating the asset, so the ticket can't be written before we're watching.
     const subscription = client
-      .listen<
-        UploadTicketDocument | VideoAssetDocument
-      >('*[_id in [$assetId, $ticketId]]', {assetId, ticketId}, {events: ['welcome', 'mutation'], includeResult: true, visibility: 'query'})
+      .listen<UploadTicketDocument | VideoAssetDocument>(
+        '*[_id in [$assetId, $ticketId]]',
+        {assetId, ticketId},
+        {events: ['welcome', 'mutation'], includeResult: true, visibility: 'query'}
+      )
       .subscribe({
         next: (event) => {
           if (event.type === 'welcome') {
