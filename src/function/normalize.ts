@@ -21,21 +21,19 @@ export function normalizeVideo(video: ShopifyVideoNode): ShopifyVideoData {
       : null,
     sources: (video.sources || [])
       .filter((source) => Boolean(source.url))
-      .map(
-        (source, index): ShopifyVideoSource => ({
-          // Deterministic keys, so a resync doesn't churn the document.
-          _key: `${source.format || 'source'}-${source.height || 0}-${index}`.replace(
-            /[^a-zA-Z0-9-]/g,
-            ''
-          ),
-          _type: VIDEO_SOURCE_TYPE,
-          url: source.url,
-          mimeType: source.mimeType ?? null,
-          format: source.format ?? null,
-          width: source.width ?? null,
-          height: source.height ?? null,
-        })
-      ),
+      .map((source, index): ShopifyVideoSource => ({
+        // Deterministic keys, so a resync doesn't churn the document.
+        _key: `${source.format || 'source'}-${source.height || 0}-${index}`.replace(
+          /[^a-zA-Z0-9-]/g,
+          ''
+        ),
+        _type: VIDEO_SOURCE_TYPE,
+        url: source.url,
+        mimeType: source.mimeType ?? null,
+        format: source.format ?? null,
+        width: source.width ?? null,
+        height: source.height ?? null,
+      })),
   }
 }
 

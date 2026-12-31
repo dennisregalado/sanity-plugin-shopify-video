@@ -61,15 +61,15 @@
   "dependencies": {
     "@sanity/client": "^7.12.1",
     "@sanity/functions": "^1.11.1",
+    "@sanity/icons": "^5.4.0",
+    "@sanity/ui": "^4.4.14",
     "@sanity/uuid": "^3.0.2",
     "@tanstack/react-virtual": "^3.14.31"
   },
   "devDependencies": {
     "@sanity/blueprints": "^0.35.0",
-    "@sanity/icons": "^5.4.0",
-    "@sanity/pkg-utils": "^8.1.29",
-    "@sanity/plugin-kit": "^4.0.20",
-    "@sanity/ui": "^4.4.14",
+    "@sanity/pkg-utils": "^14.3.8",
+    "@sanity/plugin-kit": "^12.3.0",
     "@sanity/vision": "^7.0.0",
     "@types/node": "^26.6.11",
     "@types/react": "^19.0.10",
@@ -92,35 +92,33 @@
     "react-dom": "^19.3.1",
     "sanity": "^7.0.0",
     "styled-components": "^6.7.0",
-    "typescript": "5.9.3",
+    "typescript": "6.0.3",
     "vitest": "^3.2.7"
   },
   "peerDependencies": {
     "@sanity/blueprints": ">=0.34.0",
-    "@sanity/icons": "^5.0.0",
-    "@sanity/ui": "^4.0.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "sanity": "^7.0.0",
-    "styled-components": "^6.7.0"
+    "react": "^19.2.2",
+    "react-dom": "^19.2.2",
+    "sanity": "^6.27.0 || ^7.0.0",
+    "styled-components": "^6.1.15"
   },
   "engines": {
-    "node": ">=22.21"
+    "node": ">=22.12"
   },
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "exports": {
+      ".": "./dist/index.js",
+      "./function": "./dist/function.js",
+      "./blueprint": "./dist/blueprint.js",
+      "./helpers": "./dist/helpers.js",
+      "./package.json": "./package.json"
+    }
   },
   "browserslist": "extends @sanity/browserslist-config",
-  "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "peerDependenciesMeta": {
     "@sanity/blueprints": {
-      "optional": true
-    },
-    "@sanity/icons": {
-      "optional": true
-    },
-    "@sanity/ui": {
       "optional": true
     },
     "react": {
@@ -134,6 +132,15 @@
     },
     "styled-components": {
       "optional": true
+    }
+  },
+  "sanityPlugin": {
+    "verifyPackage": {
+      "bannedFiles": false,
+      "scripts": false,
+      "sanityPackages": false,
+      "oxfmt": false,
+      "oxlint": false
     }
   }
 }
